@@ -1,0 +1,263 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../core/config.dart';
+import '../core/exceptions.dart';
+import '../di/container.dart';
+import '../middleware/middleware.dart';
+import '../validation/dto.dart';
+import 'request.dart';
+import 'response.dart';
+import 'router.dart';
+
+/// Callback invoked when an unhandled exception escapes a route handler or
+/// request scope disposal.
+typedef ZestServerErrorHandler = void Function(
+  Object error,
+  StackTrace stackTrace,
+);
+
+/// High-throughput HTTP server engine built directly on `dart:io`'s
+/// [HttpServer], dispatching through a [ZestRouter] with isolated per-request
+/// [ZestScope] lifetimes.
+class ZestServer {
+  /// Creates a [ZestServer] bound to [config], [container], and [router].
+  ZestServer({
+    required this.config,
+    required this.container,
+    required this.router,
+    this.codecs,
+    this.maxBodyBytes = ZestRequest.defaultMaxBodyBytes,
+    this.onUnhandledError,
+  });
+
+  /// Active server configuration.
+  final ZestConfig config;
+
+  /// Root dependency injection container used to spawn per-request scopes.
+  final ZestContainer container;
+
+  /// Radix-tree router used to match incoming requests.
+  final ZestRouter router;
+
+  /// Optional DTO codec registry passed to incoming [ZestRequest] instances.
+  final ZestCodecRegistry? codecs;
+
+  /// Maximum allowed incoming request body size in bytes.
+  final int maxBodyBytes;
+
+  /// Optional error observer for unhandled handler or scope disposal failures.
+  final ZestServerErrorHandler? onUnhandledError;
+
+  HttpServer? _httpServer;
+  StreamSubscription<HttpRequest>? _subscription;
+  Completer<void>? _drainedCompleter;
+  ZestNext? _cachedGlobalPipeline;
+  int _cachedMiddlewareVersion = -1;
+  int _inFlightRequests = 0;
+  bool _closing = false;
+
+  /// Whether this server is currently bound and accepting connections.
+  bool get isListening => _httpServer != null && !_closing;
+
+  /// Bound local [InternetAddress], or throws [StateError] if not bound.
+  InternetAddress get address {
+    final server = _httpServer;
+    if (server == null) {
+      throw StateError('ZestServer is not bound.');
+    }
+    return server.address;
+  }
+
+  /// Bound TCP listen port, or throws [StateError] if not bound.
+  int get port {
+    final server = _httpServer;
+    if (server == null) {
+      throw StateError('ZestServer is not bound.');
+    }
+    return server.port;
+  }
+
+  /// Binds the underlying `dart:io` [HttpServer] and starts dispatching incoming
+  /// requests.
+  ///
+  /// Set [shared] to `true` when running multiple worker isolates on the same
+  /// port.
+  Future<void> bind({
+    String? host,
+    int? port,
+    bool shared = false,
+  }) async {
+    if (_httpServer != null) {
+      throw StateError('ZestServer is already bound.');
+    }
+
+    final resolvedHost = host ?? config.host;
+    final resolvedPort = port ?? config.port;
+
+    final server = await HttpServer.bind(
+      resolvedHost,
+      resolvedPort,
+      shared: shared,
+    );
+
+    _closing = false;
+    _httpServer = server;
+    _subscription = server.listen(
+      (HttpRequest request) {
+        unawaited(_handleRequest(request));
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        onUnhandledError?.call(error, stackTrace);
+      },
+    );
+  }
+
+  /// Stops accepting new requests, drains in-flight requests up to [timeout],
+  /// and closes the underlying [HttpServer].
+  ///
+  /// Returns `true` if draining in-flight requests timed out before completion.
+  Future<bool> close({Duration? timeout}) async {
+    final server = _httpServer;
+    if (server == null) {
+      return false;
+    }
+
+    _closing = true;
+    var timedOut = false;
+
+    if (_inFlightRequests > 0) {
+      final completer = _drainedCompleter ??= Completer<void>();
+      if (timeout != null) {
+        try {
+          await completer.future.timeout(timeout);
+        } on TimeoutException {
+          timedOut = true;
+        }
+      } else {
+        await completer.future;
+      }
+    }
+
+    await _subscription?.cancel();
+    _subscription = null;
+    await server.close(force: true);
+    _httpServer = null;
+    return timedOut;
+  }
+
+  Future<void> _handleRequest(HttpRequest rawRequest) async {
+    if (_closing) {
+      final shuttingDown = ZestException(
+        statusCode: HttpStatus.serviceUnavailable,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Server is shutting down.',
+      );
+      await _writeSafeResponse(
+        rawRequest.response,
+        ZestResponse.rawJson(
+          shuttingDown.toJsonString(),
+          statusCode: shuttingDown.statusCode,
+          headers: const <String, String>{
+            HttpHeaders.connectionHeader: 'close',
+          },
+        ),
+      );
+      return;
+    }
+
+    _inFlightRequests++;
+    final scope = container.createScope();
+    final request = ZestRequest.fromHttpRequest(
+      rawRequest,
+      scope: scope,
+      codecs: codecs,
+      maxBodyBytes: maxBodyBytes,
+    );
+
+    try {
+      final pipeline = _resolveGlobalPipeline();
+      final response = await Future<ZestResponse>.sync(() => pipeline(request));
+      await response.writeTo(rawRequest.response);
+    } on ZestException catch (exception) {
+      if (exception.statusCode == HttpStatus.requestEntityTooLarge) {
+        rawRequest.response.persistentConnection = false;
+      }
+      await _writeSafeResponse(
+        rawRequest.response,
+        ZestResponse.fromException(exception),
+      );
+    } catch (error, stackTrace) {
+      onUnhandledError?.call(error, stackTrace);
+      await _writeSafeResponse(
+        rawRequest.response,
+        ZestResponse.fromException(InternalServerException()),
+      );
+    } finally {
+      try {
+        await request.disposeBodySubscription();
+        await scope.disposeScope();
+      } catch (error, stackTrace) {
+        onUnhandledError?.call(error, stackTrace);
+      } finally {
+        _inFlightRequests--;
+        if (_closing && _inFlightRequests == 0) {
+          final completer = _drainedCompleter;
+          if (completer != null && !completer.isCompleted) {
+            completer.complete();
+          }
+        }
+      }
+    }
+  }
+
+  ZestNext _resolveGlobalPipeline() {
+    final version = router.middlewareVersion;
+    if (_cachedGlobalPipeline == null || _cachedMiddlewareVersion != version) {
+      _cachedMiddlewareVersion = version;
+      _cachedGlobalPipeline = router.composeGlobal(_dispatchRoute);
+    }
+    return _cachedGlobalPipeline!;
+  }
+
+  FutureOr<ZestResponse> _dispatchRoute(ZestRequest request) {
+    final match = router.match(request.method, request.path);
+
+    switch (match) {
+      case RouteMatched(:final handler, :final params):
+        request.attachPathParameters(params);
+        return handler(request);
+      case RouteMethodNotAllowed(:final allowedMethods):
+        final error = ZestException(
+          statusCode: HttpStatus.methodNotAllowed,
+          code: 'METHOD_NOT_ALLOWED',
+          message: 'Method ${request.method} is not allowed for '
+              '${request.path}.',
+          details: <String, dynamic>{'allowedMethods': allowedMethods},
+        );
+        return ZestResponse.fromException(
+          error,
+          headers: <String, String>{
+            HttpHeaders.allowHeader: allowedMethods.join(', '),
+          },
+        );
+      case RouteNotFound():
+        return ZestResponse.fromException(
+          NotFoundException(
+            message: 'Route ${request.method} ${request.path} not found.',
+          ),
+        );
+    }
+  }
+
+  Future<void> _writeSafeResponse(
+    HttpResponse httpResponse,
+    ZestResponse response,
+  ) async {
+    try {
+      await response.writeTo(httpResponse);
+    } catch (_) {
+      // Ignore socket write failures if client already disconnected.
+    }
+  }
+}
