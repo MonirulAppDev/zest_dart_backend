@@ -16,6 +16,8 @@ export 'src/cli/commands/make_command.dart';
 export 'src/cli/commands/sdk_command.dart';
 export 'src/cli/commands/serve_command.dart';
 export 'src/concurrency/isolate_pool.dart';
+export 'src/config/zest_options.dart';
+export 'src/context/zest_context.dart';
 export 'src/core/config.dart';
 export 'src/core/exceptions.dart';
 export 'src/core/lifecycle.dart';

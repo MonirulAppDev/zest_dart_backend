@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../cache/cache_store.dart';
 import '../concurrency/isolate_pool.dart';
+import '../config/zest_options.dart';
 import '../db/driver.dart';
 import '../di/container.dart';
 import '../http/request.dart';
@@ -68,6 +69,9 @@ class Zest {
 
   /// Global DTO codec registry used by `req.bindBody<T>()`.
   final ZestCodecRegistry codecs = ZestCodecRegistry();
+
+  /// Typed configuration options registry validated on startup (`boot()`).
+  final OptionsRegistry optionsRegistry = OptionsRegistry();
 
   /// Whether [boot] subscribes to `SIGINT` (and `SIGTERM` on non-Windows OS).
   final bool handleSignals;
@@ -182,6 +186,28 @@ class Zest {
   /// Safely resolves [T] from [container], returning `null` if unavailable.
   T? tryGet<T extends Object>({String? name}) =>
       container.tryGet<T>(name: name);
+
+  /// Binds a strongly-typed options object [T] from [config], registers both
+  /// `T` and `ZestOptions<T>` in [container], and optionally validates [T]
+  /// during [boot] when [validateOnStart] is `true`.
+  Zest configureOptions<T extends Object>(
+    OptionsBinder<T> binder, {
+    OptionsValidator<T>? validate,
+    bool validateOnStart = true,
+  }) {
+    optionsRegistry.register<T>(
+      config: config,
+      container: container,
+      binder: binder,
+      validate: validate,
+      validateOnStart: validateOnStart,
+    );
+    return this;
+  }
+
+  /// Resolves a strongly-typed options object [T] configured via
+  /// [configureOptions].
+  T getOptions<T extends Object>() => container.getOptions<T>();
 
   /// Registered [IsolatePool] in [container], or `null` if not configured.
   IsolatePool? get isolatePool => container.tryGet<IsolatePool>();
@@ -770,6 +796,8 @@ class Zest {
     _attachSignalListeners();
 
     try {
+      optionsRegistry.validateStartup(container);
+
       final registeredHooks = List<ZestLifecycle>.of(_hooks);
       for (final hook in registeredHooks) {
         if (_shutdownRequested) {
