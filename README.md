@@ -1,4 +1,4 @@
-﻿# Zest (`package:zest`)
+# Zest (`package:zest`)
 
 A high-performance, zero-reflection, AOT-safe, batteries-included Dart backend framework (`Dart >= 3.5.0`).
 
