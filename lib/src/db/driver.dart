@@ -642,6 +642,19 @@ abstract final class _InMemorySqlEngine {
     String sql,
     List<Object?> parameters,
   ) {
+    final pingMatch = RegExp(
+      r'^SELECT\s+1(?:\s+AS\s+([^\s;]+))?\s*;?$',
+      caseSensitive: false,
+    ).firstMatch(sql);
+    if (pingMatch != null) {
+      final colName = _stripQuotes(pingMatch.group(1) ?? 'ok');
+      return QueryResult(
+        rows: <Map<String, dynamic>>[
+          <String, dynamic>{colName: 1},
+        ],
+      );
+    }
+
     final selectMatch = RegExp(
       r'^SELECT\s+(DISTINCT\s+)?(.+?)\s+FROM\s+([^\s]+)(?:\s+AS\s+([^\s]+))?(.*)$',
       caseSensitive: false,
