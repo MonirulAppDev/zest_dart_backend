@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../context/zest_context.dart';
 import '../core/config.dart';
 import '../core/exceptions.dart';
 import '../di/container.dart';
@@ -189,42 +190,54 @@ class ZestServer {
       onTrackRealtimeCloser: _trackRealtimeCloser,
     );
 
-    try {
-      final pipeline = _resolveGlobalPipeline();
-      final response = await Future<ZestResponse>.sync(() => pipeline(request));
-      if (!response.isUpgraded) {
-        await response.writeTo(rawRequest.response);
-      }
-    } on ZestException catch (exception) {
-      if (exception.statusCode == HttpStatus.requestEntityTooLarge) {
-        rawRequest.response.persistentConnection = false;
-      }
-      await _writeSafeResponse(
-        rawRequest.response,
-        ZestResponse.fromException(exception),
-      );
-    } catch (error, stackTrace) {
-      onUnhandledError?.call(error, stackTrace);
-      await _writeSafeResponse(
-        rawRequest.response,
-        ZestResponse.fromException(InternalServerException()),
-      );
-    } finally {
+    final rawCorrelation = rawRequest.headers.value('x-correlation-id')?.trim();
+    final zoneContext = ZestContextData(
+      requestId: request.requestId,
+      correlationId: (rawCorrelation != null && rawCorrelation.isNotEmpty)
+          ? rawCorrelation
+          : request.requestId,
+      scope: scope,
+    );
+
+    return ZestContext.runWith<void>(zoneContext, () async {
       try {
-        await request.disposeBodySubscription();
-        await scope.disposeScope();
+        final pipeline = _resolveGlobalPipeline();
+        final response =
+            await Future<ZestResponse>.sync(() => pipeline(request));
+        if (!response.isUpgraded) {
+          await response.writeTo(rawRequest.response);
+        }
+      } on ZestException catch (exception) {
+        if (exception.statusCode == HttpStatus.requestEntityTooLarge) {
+          rawRequest.response.persistentConnection = false;
+        }
+        await _writeSafeResponse(
+          rawRequest.response,
+          ZestResponse.fromException(exception),
+        );
       } catch (error, stackTrace) {
         onUnhandledError?.call(error, stackTrace);
+        await _writeSafeResponse(
+          rawRequest.response,
+          ZestResponse.fromException(InternalServerException()),
+        );
       } finally {
-        _inFlightRequests--;
-        if (_closing && _inFlightRequests == 0) {
-          final completer = _drainedCompleter;
-          if (completer != null && !completer.isCompleted) {
-            completer.complete();
+        try {
+          await request.disposeBodySubscription();
+          await scope.disposeScope();
+        } catch (error, stackTrace) {
+          onUnhandledError?.call(error, stackTrace);
+        } finally {
+          _inFlightRequests--;
+          if (_closing && _inFlightRequests == 0) {
+            final completer = _drainedCompleter;
+            if (completer != null && !completer.isCompleted) {
+              completer.complete();
+            }
           }
         }
       }
-    }
+    });
   }
 
   ZestNext _resolveGlobalPipeline() {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../context/zest_context.dart';
 import '../core/exceptions.dart';
 import '../http/request.dart';
 import '../http/response.dart';
@@ -82,12 +83,22 @@ class JsonLogger {
       return;
     }
 
+    final effectiveRequestId = requestId ?? ZestContext.requestId;
+    final effectiveCorrelationId = ZestContext.correlationId;
+    final effectiveTenantId = ZestContext.tenantId;
+    final effectiveUserId = ZestContext.userId;
+
     final payload = <String, dynamic>{
       'timestamp': _clock().toUtc().toIso8601String(),
       'level': level.name,
       'message': message,
       if (serviceName != null) 'service': serviceName,
-      if (requestId != null) 'requestId': requestId,
+      if (effectiveRequestId != null) 'requestId': effectiveRequestId,
+      if (effectiveCorrelationId != null &&
+          effectiveCorrelationId != effectiveRequestId)
+        'correlationId': effectiveCorrelationId,
+      if (effectiveTenantId != null) 'tenantId': effectiveTenantId,
+      if (effectiveUserId != null) 'userId': effectiveUserId,
       if (method != null) 'method': method,
       if (path != null) 'path': path,
       if (statusCode != null) 'statusCode': statusCode,

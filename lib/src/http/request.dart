@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 
 import '../cache/cache_store.dart';
 import '../concurrency/isolate_pool.dart';
+import '../context/zest_context.dart';
 import '../core/exceptions.dart';
 import '../di/container.dart';
 import '../validation/dto.dart';
@@ -90,9 +91,17 @@ class ZestRequest {
   /// if provided, or a generated UUID v4 token).
   String get requestId => getValue<String>(requestIdKey) ?? _initialRequestId;
 
-  /// Stores a typed [value] under [key] in this request's per-request context.
+  /// Stores a typed [value] under [key] in this request's per-request context
+  /// and mirrors it to any active [ZestContext] zone.
   void setValue<T>(String key, T value) {
     (_context ??= <String, Object?>{})[key] = value;
+    final zoneData = ZestContext.current;
+    if (zoneData != null) {
+      zoneData.setValue<T>(key, value);
+      if (key == 'tenantId' && value is String) {
+        zoneData.tenantId = value;
+      }
+    }
   }
 
   /// Reads a typed context value for [key], or returns `null` if absent.

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+import '../context/zest_context.dart';
 import '../core/exceptions.dart';
 import '../http/request.dart';
 import '../middleware/middleware.dart';
@@ -152,10 +153,12 @@ ZestMiddleware authMiddleware({
 
     try {
       final claims = jwtService.verifyToken(token);
+      final principal = AuthPrincipal.fromClaims(claims);
       request.setValue<AuthPrincipal>(
         ZestRequestAuthExtension.principalContextKey,
-        AuthPrincipal.fromClaims(claims),
+        principal,
       );
+      ZestContext.current?.userId = principal.id;
     } on UnauthorizedException {
       if (!optional) {
         rethrow;
