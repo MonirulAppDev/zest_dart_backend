@@ -7,6 +7,7 @@ import '../core/exceptions.dart';
 import '../http/request.dart';
 import '../middleware/middleware.dart';
 import 'jwt_service.dart';
+import 'token_manager.dart';
 
 /// Authenticated security principal attached to a [ZestRequest] by
 /// [authMiddleware].
@@ -127,6 +128,8 @@ ZestMiddleware authMiddleware({
   required JwtService jwtService,
   String headerName = 'authorization',
   bool optional = false,
+  TokenRevocationStore? revocationStore,
+  String familyClaimKey = 'familyId',
 }) {
   return (ZestRequest request, ZestNext next) async {
     final rawHeader = request.header(headerName)?.trim();
@@ -153,6 +156,26 @@ ZestMiddleware authMiddleware({
 
     try {
       final claims = jwtService.verifyToken(token);
+      final effectiveRevocationStore =
+          revocationStore ?? request.container.tryGet<TokenRevocationStore>();
+      if (effectiveRevocationStore != null) {
+        final family = claims.extra[familyClaimKey];
+        if (family is String &&
+            family.isNotEmpty &&
+            await effectiveRevocationStore.isFamilyRevoked(family)) {
+          throw RevokedTokenException(
+            message: 'Token family has been revoked.',
+            code: 'TOKEN_REUSE_DETECTED',
+          );
+        }
+        final jti = claims.jwtId;
+        if (jti != null &&
+            jti.isNotEmpty &&
+            await effectiveRevocationStore.isTokenRevoked(jti)) {
+          throw RevokedTokenException();
+        }
+      }
+
       final principal = AuthPrincipal.fromClaims(claims);
       request.setValue<AuthPrincipal>(
         ZestRequestAuthExtension.principalContextKey,

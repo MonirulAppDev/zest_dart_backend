@@ -2,10 +2,12 @@
 /// framework.
 library;
 
+export 'src/auth/api_key_auth.dart';
 export 'src/auth/jwt_service.dart';
 export 'src/auth/oauth_provider.dart';
 export 'src/auth/password_hasher.dart';
 export 'src/auth/rbac.dart';
+export 'src/auth/token_manager.dart';
 export 'src/builder/dto_generator.dart';
 export 'src/cache/cache_store.dart';
 export 'src/cli/cli_runner.dart';
@@ -42,6 +44,7 @@ export 'src/http/response.dart';
 export 'src/http/router.dart';
 export 'src/http/server.dart' hide dispatchMatchedRoute, executeZestPipeline;
 export 'src/middleware/built_in.dart';
+export 'src/middleware/idempotency_middleware.dart';
 export 'src/middleware/middleware.dart';
 export 'src/middleware/shelf_bridge.dart';
 export 'src/observability/health_and_metrics.dart';
@@ -53,6 +56,7 @@ export 'src/resilience/circuit_breaker.dart';
 export 'src/resilience/retry_policy.dart';
 export 'src/scheduler/cron_scheduler.dart';
 export 'src/sdk/flutter_sdk_generator.dart';
+export 'src/security/security_toolkit.dart';
 export 'src/testing/test_client.dart';
 export 'src/validation/annotations.dart';
 export 'src/validation/dto.dart' hide zestJsonToEncodable;
