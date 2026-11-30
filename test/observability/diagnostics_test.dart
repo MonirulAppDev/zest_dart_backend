@@ -187,9 +187,8 @@ void main() {
       ]) {
         final res = await blockedApp.request(path: endpoint);
         expect(res.statusCode, equals(403));
-        final body = res.jsonMap();
-        // ZestJson format: { statusCode, code, message } at root level.
-        expect(body['code'], equals('DIAGNOSTICS_DISABLED'));
+        final error = res.jsonMap()['error'] as Map<String, dynamic>;
+        expect(error['code'], equals('DIAGNOSTICS_DISABLED'));
       }
 
       final optInApp = Zest(config: prodConfig, handleSignals: false)
