@@ -88,8 +88,7 @@ class ZestWebSocket {
   final Map<String, Object?> metadata;
 
   final Set<String> _rooms = <String>{};
-  final List<WebSocketTextListener> _textListeners =
-      <WebSocketTextListener>[];
+  final List<WebSocketTextListener> _textListeners = <WebSocketTextListener>[];
   final List<WebSocketBinaryListener> _binaryListeners =
       <WebSocketBinaryListener>[];
   final List<WebSocketErrorListener> _errorListeners =
@@ -281,7 +280,8 @@ class ZestWebSocket {
       (dynamic frame) {
         if (frame is String) {
           if (_textListeners.isNotEmpty) {
-            for (final listener in List<WebSocketTextListener>.of(_textListeners)) {
+            for (final listener
+                in List<WebSocketTextListener>.of(_textListeners)) {
               listener(frame);
             }
           }
@@ -292,8 +292,7 @@ class ZestWebSocket {
             _messageController.add(frame);
           }
         } else if (frame is List<int>) {
-          final bytes =
-              frame is Uint8List ? frame : Uint8List.fromList(frame);
+          final bytes = frame is Uint8List ? frame : Uint8List.fromList(frame);
           if (_binaryListeners.isNotEmpty) {
             for (final listener
                 in List<WebSocketBinaryListener>.of(_binaryListeners)) {
@@ -594,6 +593,7 @@ extension ZestWebSocketRouterExtension on ZestRouteRegistrar {
         onUpgradeError: onUpgradeError,
       ),
       middlewares: middlewares,
+      excludeFromOpenApi: true,
     );
   }
 }

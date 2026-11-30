@@ -60,7 +60,8 @@ void main() {
   });
 
   group('SSE live HTTP streaming and SseBroadcaster', () {
-    test('req.sse streams SSE headers, events, and periodic keep-alive comments',
+    test(
+        'req.sse streams SSE headers, events, and periodic keep-alive comments',
         () async {
       final app = Zest(handleSignals: false);
 
@@ -112,7 +113,8 @@ void main() {
       expect(body, contains('id: 2\ndata: done\n\n'));
     });
 
-    test('SseBroadcaster delivers live events to multiple clients, removes dropped clients, and closes cleanly on shutdown',
+    test(
+        'SseBroadcaster delivers live events to multiple clients, removes dropped clients, and closes cleanly on shutdown',
         () async {
       final app = Zest(
         config: ZestConfig(overrides: <String, String>{
@@ -177,11 +179,13 @@ void main() {
       expect(chunks1.join(), contains('retry: 1500\ndata: \n\n'));
       expect(
         chunks1.join(),
-        contains('id: e-1\nevent: order\ndata: {"id":101,"status":"packed"}\n\n'),
+        contains(
+            'id: e-1\nevent: order\ndata: {"id":101,"status":"packed"}\n\n'),
       );
       expect(
         chunks2.join(),
-        contains('id: e-1\nevent: order\ndata: {"id":101,"status":"packed"}\n\n'),
+        contains(
+            'id: e-1\nevent: order\ndata: {"id":101,"status":"packed"}\n\n'),
       );
 
       // Disconnect client1; keep-alive / write detects broken socket and drops client1.
@@ -197,7 +201,8 @@ void main() {
       );
       expect(delivered2, equals(1));
       await Future<void>.delayed(const Duration(milliseconds: 25));
-      expect(chunks2.join(), contains('id: e-2\nevent: order\ndata: shipped\n\n'));
+      expect(
+          chunks2.join(), contains('id: e-2\nevent: order\ndata: shipped\n\n'));
 
       // Graceful shutdown must close remaining SSE streams without timing out.
       await app.shutdown();
