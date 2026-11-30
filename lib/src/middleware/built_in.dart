@@ -4,21 +4,40 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../core/exceptions.dart';
+import '../errors/problem_details.dart';
 import '../http/request.dart';
 import '../http/response.dart';
 import 'middleware.dart';
 
 /// Catches synchronous and asynchronous exceptions thrown downstream,
 /// converting [ZestException]s directly and unexpected errors into a safe
-/// `500 Internal Server Error` JSON response after logging via [onError].
+/// `500 Internal Server Error` response after logging via [onError].
+///
+/// Honors any registered `ZestErrorFormatter` in `request.container` (for
+/// `ErrorFormatMode.problemJson` / production sanitization), unless explicit
+/// [errorFormat] or [isProduction] overrides are passed.
 ZestMiddleware recoverMiddleware({
   void Function(Object error, StackTrace stackTrace)? onError,
+  ErrorFormatMode? errorFormat,
+  bool? isProduction,
 }) {
   return (ZestRequest request, ZestNext next) async {
+    final containerFormatter = request.container.tryGet<ZestErrorFormatter>();
+    final formatter = (errorFormat == null &&
+            isProduction == null &&
+            containerFormatter != null)
+        ? containerFormatter
+        : ZestErrorFormatter(
+            mode: errorFormat ??
+                containerFormatter?.mode ??
+                ErrorFormatMode.zestJson,
+            isProduction:
+                isProduction ?? containerFormatter?.isProduction ?? false,
+          );
     try {
       return await Future<ZestResponse>.sync(() => next(request));
     } on ZestException catch (exception) {
-      return ZestResponse.fromException(exception);
+      return formatter.formatException(exception, instance: request.path);
     } catch (error, stackTrace) {
       if (onError != null) {
         onError(error, stackTrace);
@@ -27,7 +46,7 @@ ZestMiddleware recoverMiddleware({
           '[ZEST RECOVER] [${request.requestId}] $error\n$stackTrace',
         );
       }
-      return ZestResponse.fromException(InternalServerException());
+      return formatter.formatUnhandledError(instance: request.path);
     }
   };
 }

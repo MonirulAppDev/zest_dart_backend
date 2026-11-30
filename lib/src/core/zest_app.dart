@@ -6,6 +6,7 @@ import '../concurrency/isolate_pool.dart';
 import '../config/zest_options.dart';
 import '../db/driver.dart';
 import '../di/container.dart';
+import '../errors/problem_details.dart';
 import '../http/request.dart';
 import '../http/router.dart';
 import '../http/server.dart';
@@ -30,6 +31,7 @@ class Zest {
     this.handleSignals = true,
     Iterable<Stream<ProcessSignal>>? signalStreams,
     ZestErrorHandler? onError,
+    this.errorFormat = ErrorFormatMode.zestJson,
     IsolatePool? isolatePool,
     CronScheduler? scheduler,
     SqlPool? database,
@@ -39,6 +41,10 @@ class Zest {
         _onError = onError {
     container = ZestContainer(
       onLifecycleRegistered: _registerLifecycleFromContainer,
+    );
+    container.registerSingleton<ZestErrorFormatter>(
+      errorFormatter,
+      registerLifecycle: false,
     );
     registerAll(hooks);
     if (isolatePool != null) {
@@ -72,6 +78,16 @@ class Zest {
 
   /// Typed configuration options registry validated on startup (`boot()`).
   final OptionsRegistry optionsRegistry = OptionsRegistry();
+
+  /// HTTP error response format (`ErrorFormatMode.zestJson` or
+  /// `ErrorFormatMode.problemJson`).
+  final ErrorFormatMode errorFormat;
+
+  /// Shared error formatter honoring [errorFormat] and [ZestConfig.isProduction].
+  late final ZestErrorFormatter errorFormatter = ZestErrorFormatter(
+    mode: errorFormat,
+    isProduction: config.isProduction,
+  );
 
   /// Whether [boot] subscribes to `SIGINT` (and `SIGTERM` on non-Windows OS).
   final bool handleSignals;
@@ -760,6 +776,7 @@ class Zest {
       router: router,
       codecs: codecs,
       maxBodyBytes: maxBodyBytes,
+      errorFormatter: errorFormatter,
     );
     _server = httpServer;
 
