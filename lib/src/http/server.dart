@@ -56,6 +56,8 @@ class ZestServer {
   int _cachedMiddlewareVersion = -1;
   int _inFlightRequests = 0;
   bool _closing = false;
+  final Set<FutureOr<void> Function()> _realtimeClosers =
+      <FutureOr<void> Function()>{};
 
   /// Whether this server is currently bound and accepting connections.
   bool get isListening => _httpServer != null && !_closing;
@@ -126,6 +128,17 @@ class ZestServer {
     _closing = true;
     var timedOut = false;
 
+    if (_realtimeClosers.isNotEmpty) {
+      final closers = List<FutureOr<void> Function()>.of(_realtimeClosers);
+      _realtimeClosers.clear();
+      await Future.wait<void>(
+        closers.map((FutureOr<void> Function() closeFn) {
+          return Future<void>.sync(closeFn)
+              .catchError((Object _, StackTrace __) {});
+        }),
+      );
+    }
+
     if (_inFlightRequests > 0) {
       final completer = _drainedCompleter ??= Completer<void>();
       if (timeout != null) {
@@ -173,12 +186,15 @@ class ZestServer {
       scope: scope,
       codecs: codecs,
       maxBodyBytes: maxBodyBytes,
+      onTrackRealtimeCloser: _trackRealtimeCloser,
     );
 
     try {
       final pipeline = _resolveGlobalPipeline();
       final response = await Future<ZestResponse>.sync(() => pipeline(request));
-      await response.writeTo(rawRequest.response);
+      if (!response.isUpgraded) {
+        await response.writeTo(rawRequest.response);
+      }
     } on ZestException catch (exception) {
       if (exception.statusCode == HttpStatus.requestEntityTooLarge) {
         rawRequest.response.persistentConnection = false;
@@ -248,6 +264,19 @@ class ZestServer {
           ),
         );
     }
+  }
+
+  void Function() _trackRealtimeCloser(FutureOr<void> Function() closer) {
+    if (_closing) {
+      unawaited(
+        Future<void>.sync(closer).catchError((Object _, StackTrace __) {}),
+      );
+      return () {};
+    }
+    _realtimeClosers.add(closer);
+    return () {
+      _realtimeClosers.remove(closer);
+    };
   }
 
   Future<void> _writeSafeResponse(

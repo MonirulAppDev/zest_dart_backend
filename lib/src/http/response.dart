@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import '../core/exceptions.dart';
+import '../realtime/sse.dart';
 import '../validation/dto.dart';
 
 /// Immutable-friendly HTTP response builder and writer for Zest.
@@ -13,10 +15,14 @@ class ZestResponse {
     Map<String, String>? headers,
     Uint8List? bodyBytes,
     Stream<List<int>>? bodyStream,
+    bool flushBeforeStream = false,
+    bool isUpgraded = false,
   })  : _statusCode = statusCode,
         _contentType = contentType,
         _bodyBytes = bodyBytes,
-        _bodyStream = bodyStream {
+        _bodyStream = bodyStream,
+        _flushBeforeStream = flushBeforeStream,
+        _isUpgraded = isUpgraded {
     if (headers != null && headers.isNotEmpty) {
       for (final entry in headers.entries) {
         setHeader(entry.key, entry.value);
@@ -35,23 +41,10 @@ class ZestResponse {
     Map<String, String>? headers,
   }) {
     return ZestResponse.rawJson(
-      jsonEncode(body, toEncodable: _zestToEncodable),
+      jsonEncode(body, toEncodable: zestJsonToEncodable),
       statusCode: statusCode,
       headers: headers,
     );
-  }
-
-  static Object? _zestToEncodable(Object? value) {
-    if (value is ZestSerializable) {
-      return value.toJson();
-    }
-    if (value is DateTime) {
-      return value.toIso8601String();
-    }
-    if (value is Enum) {
-      return value.name;
-    }
-    throw JsonUnsupportedObjectError(value);
   }
 
   /// Creates a JSON response directly from a pre-serialized JSON string.
@@ -134,12 +127,56 @@ class ZestResponse {
     String contentType = 'application/octet-stream',
     int statusCode = HttpStatus.ok,
     Map<String, String>? headers,
+    bool flushBeforeStream = false,
   }) {
     return ZestResponse._(
       statusCode: statusCode,
       contentType: contentType,
       headers: headers,
       bodyStream: stream,
+      flushBeforeStream: flushBeforeStream,
+    );
+  }
+
+  /// Creates a Server-Sent Events (`text/event-stream`) response streaming
+  /// [events] with standard SSE headers (`Cache-Control: no-cache`,
+  /// `Connection: keep-alive`) and optional periodic [keepAliveInterval]
+  /// comment frames.
+  factory ZestResponse.sse(
+    Stream<SseEvent> events, {
+    Duration? keepAliveInterval,
+    String keepAliveComment = ': keep-alive\n\n',
+    int statusCode = HttpStatus.ok,
+    Map<String, String>? headers,
+    FutureOr<void> Function()? onClose,
+  }) {
+    return ZestResponse._(
+      statusCode: statusCode,
+      contentType: 'text/event-stream; charset=utf-8',
+      headers: <String, String>{
+        HttpHeaders.cacheControlHeader: 'no-cache',
+        HttpHeaders.connectionHeader: 'keep-alive',
+        if (headers != null) ...headers,
+      },
+      bodyStream: encodeSseEventStream(
+        events,
+        keepAliveInterval: keepAliveInterval,
+        keepAliveComment: keepAliveComment,
+        onClose: onClose,
+      ),
+      flushBeforeStream: true,
+    );
+  }
+
+  /// Sentinel response indicating the underlying HTTP connection was upgraded
+  /// (for example to WebSocket) and should not be written to or closed by
+  /// [ZestServer].
+  factory ZestResponse.upgraded({
+    int statusCode = HttpStatus.switchingProtocols,
+  }) {
+    return ZestResponse._(
+      statusCode: statusCode,
+      isUpgraded: true,
     );
   }
 
@@ -147,6 +184,8 @@ class ZestResponse {
   String? _contentType;
   final Uint8List? _bodyBytes;
   final Stream<List<int>>? _bodyStream;
+  final bool _flushBeforeStream;
+  final bool _isUpgraded;
   Map<String, List<String>>? _headers;
 
   /// HTTP status code for this response.
@@ -163,6 +202,10 @@ class ZestResponse {
 
   /// Whether this response writes from a [Stream].
   bool get isStream => _bodyStream != null;
+
+  /// Whether this response represents an already-upgraded socket connection
+  /// (for example WebSocket).
+  bool get isUpgraded => _isUpgraded;
 
   /// Unmodifiable snapshot of explicit response headers (excluding default
   /// [contentType] unless overridden via [setHeader]/[addHeader]).
@@ -253,6 +296,19 @@ class ZestResponse {
 
     final stream = _bodyStream;
     if (stream != null) {
+      if (_flushBeforeStream) {
+        httpResponse.bufferOutput = false;
+        await httpResponse.flush();
+        try {
+          await httpResponse.addStream(stream);
+          await httpResponse.close();
+        } on SocketException {
+          // Client disconnected mid-stream; SSE cancellation cleans up state.
+        } on HttpException {
+          // Socket already closed or aborted during disconnect/shutdown.
+        }
+        return;
+      }
       await httpResponse.addStream(stream);
       await httpResponse.close();
       return;
