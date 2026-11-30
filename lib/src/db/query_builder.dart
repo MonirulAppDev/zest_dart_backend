@@ -348,11 +348,43 @@ class SelectQuery with _WhereBuilder<SelectQuery> {
   /// Creates a [SelectQuery] targeting [table].
   SelectQuery.from(this.table, {this.alias});
 
+  /// Creates an independent copy of [other], optionally omitting projections,
+  /// `ORDER BY`, or `LIMIT`/`OFFSET` clauses (used by pagination helpers).
+  SelectQuery.copyFrom(
+    SelectQuery other, {
+    bool includeProjections = true,
+    bool includeOrderBy = true,
+    bool includeLimitOffset = true,
+  })  : table = other.table,
+        alias = other.alias,
+        _distinct = other._distinct {
+    if (includeProjections) {
+      _columns.addAll(other._columns);
+      _rawExpressions.addAll(other._rawExpressions);
+    }
+    _joins.addAll(other._joins);
+    _whereEntries.addAll(other._whereEntries);
+    if (includeOrderBy) {
+      _orderBys.addAll(other._orderBys);
+    }
+    _groupBys.addAll(other._groupBys);
+    if (includeLimitOffset) {
+      _limit = other._limit;
+      _offset = other._offset;
+    }
+  }
+
   /// Target table name.
   final String table;
 
   /// Optional table alias.
   final String? alias;
+
+  /// Returns `true` if at least one `ORDER BY` clause has been added.
+  bool get hasOrderBy => _orderBys.isNotEmpty;
+
+  /// Returns an exact mutable clone of this query.
+  SelectQuery clone() => SelectQuery.copyFrom(this);
 
   final List<String> _columns = <String>[];
   final List<String> _rawExpressions = <String>[];
