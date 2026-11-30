@@ -25,11 +25,14 @@ class ZestRequest {
     ZestCodecRegistry? codecs,
     Map<String, String> pathParameters = const <String, String>{},
     int maxBodyBytes = defaultMaxBodyBytes,
+    void Function() Function(FutureOr<void> Function() closer)?
+        onTrackRealtimeCloser,
   })  : _codecs = codecs,
         _pathParameters = pathParameters.isEmpty
             ? const <String, String>{}
             : Map<String, String>.unmodifiable(pathParameters),
-        _maxBodyBytes = maxBodyBytes;
+        _maxBodyBytes = maxBodyBytes,
+        _onTrackRealtimeCloser = onTrackRealtimeCloser;
 
   /// Default maximum request body size (`10 MiB`).
   static const int defaultMaxBodyBytes = 10 * 1024 * 1024;
@@ -49,6 +52,19 @@ class ZestRequest {
   ZestContainer get container => scope.parent;
 
   final ZestCodecRegistry? _codecs;
+  final void Function() Function(FutureOr<void> Function() closer)?
+      _onTrackRealtimeCloser;
+
+  /// Registers a shutdown cleanup hook for a long-lived SSE stream or
+  /// WebSocket upgraded from this request, returning an unregister callback.
+  @internal
+  void Function() trackRealtimeCloser(FutureOr<void> Function() closer) {
+    final registrar = _onTrackRealtimeCloser;
+    if (registrar == null) {
+      return () {};
+    }
+    return registrar(closer);
+  }
 
   static final RegExp _intQueryPattern = RegExp(r'^-?\d+$');
   static final RegExp _doubleQueryPattern = RegExp(r'^-?\d+\.\d+$');
@@ -142,10 +158,12 @@ class ZestRequest {
     if (incoming != null && incoming.isNotEmpty) {
       return incoming;
     }
-    return _generateUuidV4();
+    return generateId();
   }
 
-  static String _generateUuidV4() {
+  /// Generates a random UUID v4 identifier for requests, sockets, and channels.
+  @internal
+  static String generateId() {
     final bytes = Uint8List(16);
     for (var i = 0; i < 16; i += 2) {
       final r = _idRandom.nextInt(0x10000);

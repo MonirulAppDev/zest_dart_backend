@@ -1,5 +1,22 @@
+import 'dart:convert';
+
 import 'schema.dart';
 import 'validator.dart';
+
+/// Shared `toEncodable` hook used across JSON responses, WebSocket frames, and
+/// SSE payloads to serialize [ZestSerializable], [DateTime], and [Enum] values.
+Object? zestJsonToEncodable(Object? value) {
+  if (value is ZestSerializable) {
+    return value.toJson();
+  }
+  if (value is DateTime) {
+    return value.toIso8601String();
+  }
+  if (value is Enum) {
+    return value.name;
+  }
+  throw JsonUnsupportedObjectError(value);
+}
 
 /// Serialization contract recognized automatically by `ZestResponse.json`.
 abstract interface class ZestSerializable {

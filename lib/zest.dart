@@ -28,6 +28,8 @@ export 'src/http/server.dart';
 export 'src/middleware/built_in.dart';
 export 'src/middleware/middleware.dart';
 export 'src/middleware/shelf_bridge.dart';
+export 'src/realtime/sse.dart';
+export 'src/realtime/websocket.dart';
 export 'src/resilience/circuit_breaker.dart';
 export 'src/resilience/retry_policy.dart';
 export 'src/scheduler/cron_scheduler.dart';
