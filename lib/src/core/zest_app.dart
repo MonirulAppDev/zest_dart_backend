@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../cache/cache_store.dart';
 import '../concurrency/isolate_pool.dart';
 import '../db/driver.dart';
 import '../di/container.dart';
@@ -31,6 +32,7 @@ class Zest {
     IsolatePool? isolatePool,
     CronScheduler? scheduler,
     SqlPool? database,
+    CacheAdapter? cache,
   })  : config = config ?? ZestConfig(),
         _signalStreams = signalStreams?.toList(growable: false),
         _onError = onError {
@@ -46,6 +48,9 @@ class Zest {
     }
     if (database != null) {
       registerSingleton<SqlPool>(database);
+    }
+    if (cache != null) {
+      registerSingleton<CacheAdapter>(cache);
     }
   }
 
@@ -186,6 +191,46 @@ class Zest {
 
   /// Registered [SqlPool] in [container], or `null` if not configured.
   SqlPool? get db => container.tryGet<SqlPool>();
+
+  /// Registered [CacheAdapter] in [container], or `null` if not configured.
+  CacheAdapter? get cache =>
+      container.tryGet<CacheAdapter>() ?? container.tryGet<MemoryCache>();
+
+  /// Registers [cache] as the application's [CacheAdapter] singleton and
+  /// returns `this`.
+  Zest useCache(CacheAdapter cache) {
+    container.registerSingleton<CacheAdapter>(
+      cache,
+      registerLifecycle: _state == ZestLifecycleState.created,
+    );
+    return this;
+  }
+
+  /// Creates, registers, and returns a [MemoryCache] managed by this
+  /// application's container (disposed automatically on shutdown).
+  MemoryCache useMemoryCache({
+    int? maxEntries,
+    Duration? defaultTtl,
+    Duration? cleanupInterval,
+    CronScheduler? scheduler,
+    CacheEvictionPolicy evictionPolicy = CacheEvictionPolicy.lru,
+    DateTime Function()? clock,
+  }) {
+    final effectiveScheduler = scheduler ?? this.scheduler;
+    final memoryCache = MemoryCache(
+      maxEntries: maxEntries,
+      defaultTtl: defaultTtl,
+      cleanupInterval: cleanupInterval,
+      scheduler: effectiveScheduler,
+      evictionPolicy: evictionPolicy,
+      clock: clock,
+    );
+    container.registerSingleton<CacheAdapter>(
+      memoryCache,
+      registerLifecycle: _state == ZestLifecycleState.created,
+    );
+    return memoryCache;
+  }
 
   /// Registers [pool] in [container] with automatic [ZestLifecycle] shutdown
   /// cleanup and returns `this`.
