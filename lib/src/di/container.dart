@@ -148,6 +148,30 @@ class ZestContainer {
     return _findRegistration(T, name) != null;
   }
 
+  /// Returns an unmodifiable snapshot of registered dependency types, names,
+  /// lifetimes, and initialization status for diagnostics inspection.
+  List<({Type type, String? name, String lifetime, bool initialized})>
+      inspectRegistrations() {
+    final entries =
+        <({Type type, String? name, String lifetime, bool initialized})>[
+      for (final entry in _unnamed.entries)
+        (
+          type: entry.key,
+          name: null,
+          lifetime: entry.value.kind.name,
+          initialized: entry.value.instance != null,
+        ),
+      for (final entry in _named.entries)
+        (
+          type: entry.key.$1,
+          name: entry.key.$2,
+          lifetime: entry.value.kind.name,
+          initialized: entry.value.instance != null,
+        ),
+    ];
+    return List.unmodifiable(entries);
+  }
+
   /// Creates an isolated child [ZestScope] for per-request scoped dependencies.
   ZestScope createScope() => ZestScope._(this);
 

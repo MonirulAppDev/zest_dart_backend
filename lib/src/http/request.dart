@@ -75,6 +75,12 @@ class ZestRequest {
   /// Unmodifiable map of extracted route path parameters.
   Map<String, String> get pathParameters => _pathParameters;
 
+  String? _routePattern;
+
+  /// Matched route template pattern (for example `'/users/:id'`), if attached
+  /// during routing dispatch.
+  String? get routePattern => _routePattern;
+
   int _maxBodyBytes;
 
   /// Maximum allowed request body size in bytes for [readBytes] and helpers.
@@ -156,10 +162,16 @@ class ZestRequest {
   /// Attaches matched route parameters onto this request after global
   /// middleware routing dispatch.
   @internal
-  void attachPathParameters(Map<String, String> params) {
+  void attachPathParameters(
+    Map<String, String> params, {
+    String? routePattern,
+  }) {
     _pathParameters = params.isEmpty
         ? const <String, String>{}
         : Map<String, String>.unmodifiable(params);
+    if (routePattern != null) {
+      _routePattern = routePattern;
+    }
   }
 
   String _resolveInitialRequestId() {

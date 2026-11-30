@@ -25,6 +25,7 @@ final class RouteMatched extends RouteLookupResult {
   const RouteMatched({
     required this.handler,
     required this.params,
+    this.routePattern,
   });
 
   /// Matched route handler.
@@ -32,6 +33,9 @@ final class RouteMatched extends RouteLookupResult {
 
   /// Extracted `:param` and `*wildcard` path parameter values.
   final Map<String, String> params;
+
+  /// Matched normalized route pattern (for example `'/users/:id'`), if any.
+  final String? routePattern;
 }
 
 /// Indicates the requested path matched one or more routes in the router, but
@@ -526,12 +530,43 @@ class ZestRouter with ZestRouteRegistrar {
   final _RadixNode _root = _RadixNode();
   final List<ZestMiddleware> _globalMiddlewares = <ZestMiddleware>[];
   final List<OpenApiRouteMeta> _routes = <OpenApiRouteMeta>[];
+  final List<
+      ({
+        String method,
+        String path,
+        String? routeName,
+        int middlewareCount,
+        bool requiresAuth,
+        List<String> roles,
+        bool excludeFromOpenApi,
+      })> _registeredRoutes = <({
+    String method,
+    String path,
+    String? routeName,
+    int middlewareCount,
+    bool requiresAuth,
+    List<String> roles,
+    bool excludeFromOpenApi,
+  })>[];
   int _middlewareVersion = 0;
 
   /// Unmodifiable list of registered route metadata entries in declaration
   /// order (for OpenAPI / SDK generation).
   List<OpenApiRouteMeta> get routes =>
       List<OpenApiRouteMeta>.unmodifiable(_routes);
+
+  /// Complete list of registered routes (including OpenAPI-excluded system
+  /// endpoints) exposed for runtime diagnostics.
+  List<
+      ({
+        String method,
+        String path,
+        String? routeName,
+        int middlewareCount,
+        bool requiresAuth,
+        List<String> roles,
+        bool excludeFromOpenApi,
+      })> get registeredRouteRecords => List.unmodifiable(_registeredRoutes);
 
   /// Unmodifiable view of global middlewares registered on this router.
   List<ZestMiddleware> get globalMiddlewares =>
@@ -639,6 +674,7 @@ class ZestRouter with ZestRouteRegistrar {
 
     current.handlers[normalizedMethod] =
         composeMiddlewarePipeline(middlewares, handler);
+    current.routePatterns[normalizedMethod] = normalizedPath;
 
     _routes.removeWhere(
       (OpenApiRouteMeta existing) =>
@@ -648,6 +684,21 @@ class ZestRouter with ZestRouteRegistrar {
     if (!excludeFromOpenApi) {
       _routes.add(meta);
     }
+
+    _registeredRoutes.removeWhere(
+      (existing) =>
+          existing.method == normalizedMethod &&
+          existing.path == normalizedPath,
+    );
+    _registeredRoutes.add((
+      method: normalizedMethod,
+      path: normalizedPath,
+      routeName: operationId,
+      middlewareCount: middlewares.length,
+      requiresAuth: meta.requiresAuth,
+      roles: meta.roles,
+      excludeFromOpenApi: excludeFromOpenApi,
+    ));
   }
 
   @override
@@ -680,6 +731,7 @@ class ZestRouter with ZestRouteRegistrar {
     Set<String>? allowedMethods;
 
     ZestHandler? matchedHandler;
+    String? matchedPattern;
 
     bool search(_RadixNode node, int offset) {
       if (offset == normalizedPath.length) {
@@ -687,6 +739,8 @@ class ZestRouter with ZestRouteRegistrar {
             node.handlers[normalizedMethod] ?? node.handlers[_anyMethod];
         if (handler != null) {
           matchedHandler = handler;
+          matchedPattern = node.routePatterns[normalizedMethod] ??
+              node.routePatterns[_anyMethod];
           return true;
         }
         if (node.handlers.isNotEmpty) {
@@ -728,6 +782,8 @@ class ZestRouter with ZestRouteRegistrar {
         final handler = handlers[normalizedMethod] ?? handlers[_anyMethod];
         if (handler != null) {
           matchedHandler = handler;
+          matchedPattern = wildcardEdge.node.routePatterns[normalizedMethod] ??
+              wildcardEdge.node.routePatterns[_anyMethod];
           (params ??= <String, String>{})[wildcardEdge.name] =
               _decodeWildcard(normalizedPath.substring(offset));
           return true;
@@ -746,6 +802,7 @@ class ZestRouter with ZestRouteRegistrar {
         params: params == null
             ? const <String, String>{}
             : Map<String, String>.unmodifiable(params!),
+        routePattern: matchedPattern,
       );
     }
 
@@ -953,6 +1010,7 @@ final class _RadixNode {
   _ParamEdge? paramChild;
   _WildcardEdge? wildcardChild;
   final Map<String, ZestHandler> handlers = <String, ZestHandler>{};
+  final Map<String, String> routePatterns = <String, String>{};
 }
 
 final class _ParamEdge {

@@ -326,8 +326,8 @@ FutureOr<ZestResponse> dispatchMatchedRoute({
 }) {
   final match = router.match(request.method, request.path);
   switch (match) {
-    case RouteMatched(:final handler, :final params):
-      request.attachPathParameters(params);
+    case RouteMatched(:final handler, :final params, :final routePattern):
+      request.attachPathParameters(params, routePattern: routePattern);
       return handler(request);
     case RouteMethodNotAllowed(:final allowedMethods):
       final error = ZestException(
