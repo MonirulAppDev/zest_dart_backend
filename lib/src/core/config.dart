@@ -194,6 +194,15 @@ class ZestConfig {
   /// (defaults to [defaultEnv]).
   late final ZestEnv env = _resolveEnv();
 
+  /// Whether [env] is [ZestEnv.prod] (`prod` / `production`).
+  bool get isProduction => env.isProd;
+
+  /// Whether [env] is [ZestEnv.staging] (`staging` / `stage`).
+  bool get isStaging => env.isStaging;
+
+  /// Whether [env] is [ZestEnv.dev] (`dev` / `development`).
+  bool get isDevelopment => env.isDev;
+
   /// Worker isolate count resolved from `ZEST_ISOLATES` or `ISOLATES`
   /// (defaults to [defaultIsolates]).
   late final int isolates = _resolveIsolates();

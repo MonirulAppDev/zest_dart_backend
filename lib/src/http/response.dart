@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../core/exceptions.dart';
+import '../errors/problem_details.dart';
 import '../realtime/sse.dart';
 import '../validation/dto.dart';
 
@@ -78,6 +81,21 @@ class ZestResponse {
       exception.toJsonString(),
       statusCode: exception.statusCode,
       headers: mergedHeaders,
+    );
+  }
+
+  /// Creates an RFC 9457 Problem Details (`application/problem+json`) response
+  /// matching [problem.status].
+  factory ZestResponse.problem(
+    ProblemDetails problem, {
+    Map<String, String>? headers,
+  }) {
+    RangeError.checkValueInInterval(problem.status, 100, 599, 'problem.status');
+    return ZestResponse._(
+      statusCode: problem.status,
+      contentType: ProblemDetails.contentType,
+      headers: headers,
+      bodyBytes: utf8.encode(problem.toJsonString()),
     );
   }
 
@@ -206,6 +224,24 @@ class ZestResponse {
   /// Whether this response represents an already-upgraded socket connection
   /// (for example WebSocket).
   bool get isUpgraded => _isUpgraded;
+
+  /// Materializes the full response payload bytes for in-memory test inspection.
+  @internal
+  Future<Uint8List> collectBodyBytes() async {
+    final bytes = _bodyBytes;
+    if (bytes != null) {
+      return bytes;
+    }
+    final stream = _bodyStream;
+    if (stream != null) {
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in stream) {
+        builder.add(chunk);
+      }
+      return builder.takeBytes();
+    }
+    return Uint8List(0);
+  }
 
   /// Unmodifiable snapshot of explicit response headers (excluding default
   /// [contentType] unless overridden via [setHeader]/[addHeader]).

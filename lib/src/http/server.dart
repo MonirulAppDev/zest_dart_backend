@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
+
 import '../context/zest_context.dart';
 import '../core/config.dart';
 import '../core/exceptions.dart';
 import '../di/container.dart';
+import '../errors/problem_details.dart';
 import '../middleware/middleware.dart';
 import '../validation/dto.dart';
 import 'request.dart';
@@ -30,7 +33,9 @@ class ZestServer {
     this.codecs,
     this.maxBodyBytes = ZestRequest.defaultMaxBodyBytes,
     this.onUnhandledError,
-  });
+    ZestErrorFormatter? errorFormatter,
+  }) : errorFormatter = errorFormatter ??
+            ZestErrorFormatter(isProduction: config.isProduction);
 
   /// Active server configuration.
   final ZestConfig config;
@@ -49,6 +54,9 @@ class ZestServer {
 
   /// Optional error observer for unhandled handler or scope disposal failures.
   final ZestServerErrorHandler? onUnhandledError;
+
+  /// Error formatter controlling Zest JSON vs. RFC 9457 Problem Details output.
+  final ZestErrorFormatter errorFormatter;
 
   HttpServer? _httpServer;
   StreamSubscription<HttpRequest>? _subscription;
@@ -190,54 +198,30 @@ class ZestServer {
       onTrackRealtimeCloser: _trackRealtimeCloser,
     );
 
-    final rawCorrelation = rawRequest.headers.value('x-correlation-id')?.trim();
-    final zoneContext = ZestContextData(
-      requestId: request.requestId,
-      correlationId: (rawCorrelation != null && rawCorrelation.isNotEmpty)
-          ? rawCorrelation
-          : request.requestId,
-      scope: scope,
-    );
-
-    return ZestContext.runWith<void>(zoneContext, () async {
-      try {
-        final pipeline = _resolveGlobalPipeline();
-        final response =
-            await Future<ZestResponse>.sync(() => pipeline(request));
-        if (!response.isUpgraded) {
-          await response.writeTo(rawRequest.response);
-        }
-      } on ZestException catch (exception) {
-        if (exception.statusCode == HttpStatus.requestEntityTooLarge) {
-          rawRequest.response.persistentConnection = false;
-        }
-        await _writeSafeResponse(
-          rawRequest.response,
-          ZestResponse.fromException(exception),
-        );
-      } catch (error, stackTrace) {
-        onUnhandledError?.call(error, stackTrace);
-        await _writeSafeResponse(
-          rawRequest.response,
-          ZestResponse.fromException(InternalServerException()),
-        );
-      } finally {
-        try {
-          await request.disposeBodySubscription();
-          await scope.disposeScope();
-        } catch (error, stackTrace) {
-          onUnhandledError?.call(error, stackTrace);
-        } finally {
-          _inFlightRequests--;
-          if (_closing && _inFlightRequests == 0) {
-            final completer = _drainedCompleter;
-            if (completer != null && !completer.isCompleted) {
-              completer.complete();
+    try {
+      await executeZestPipeline(
+        request: request,
+        pipeline: _resolveGlobalPipeline(),
+        errorFormatter: errorFormatter,
+        onUnhandledError: onUnhandledError,
+        onResponse: (ZestResponse response) async {
+          if (!response.isUpgraded) {
+            if (response.statusCode == HttpStatus.requestEntityTooLarge) {
+              rawRequest.response.persistentConnection = false;
             }
+            await _writeSafeResponse(rawRequest.response, response);
           }
+        },
+      );
+    } finally {
+      _inFlightRequests--;
+      if (_closing && _inFlightRequests == 0) {
+        final completer = _drainedCompleter;
+        if (completer != null && !completer.isCompleted) {
+          completer.complete();
         }
       }
-    });
+    }
   }
 
   ZestNext _resolveGlobalPipeline() {
@@ -250,33 +234,11 @@ class ZestServer {
   }
 
   FutureOr<ZestResponse> _dispatchRoute(ZestRequest request) {
-    final match = router.match(request.method, request.path);
-
-    switch (match) {
-      case RouteMatched(:final handler, :final params):
-        request.attachPathParameters(params);
-        return handler(request);
-      case RouteMethodNotAllowed(:final allowedMethods):
-        final error = ZestException(
-          statusCode: HttpStatus.methodNotAllowed,
-          code: 'METHOD_NOT_ALLOWED',
-          message: 'Method ${request.method} is not allowed for '
-              '${request.path}.',
-          details: <String, dynamic>{'allowedMethods': allowedMethods},
-        );
-        return ZestResponse.fromException(
-          error,
-          headers: <String, String>{
-            HttpHeaders.allowHeader: allowedMethods.join(', '),
-          },
-        );
-      case RouteNotFound():
-        return ZestResponse.fromException(
-          NotFoundException(
-            message: 'Route ${request.method} ${request.path} not found.',
-          ),
-        );
-    }
+    return dispatchMatchedRoute(
+      request: request,
+      router: router,
+      errorFormatter: errorFormatter,
+    );
   }
 
   void Function() _trackRealtimeCloser(FutureOr<void> Function() closer) {
@@ -301,5 +263,93 @@ class ZestServer {
     } catch (_) {
       // Ignore socket write failures if client already disconnected.
     }
+  }
+}
+
+/// Executes [pipeline] inside an isolated [ZestContext] zone for [request],
+/// formatting errors via [errorFormatter], invoking optional [onResponse]
+/// before scope teardown, and guaranteeing body/scope cleanup.
+@internal
+Future<ZestResponse> executeZestPipeline({
+  required ZestRequest request,
+  required ZestHandler pipeline,
+  required ZestErrorFormatter errorFormatter,
+  ZestServerErrorHandler? onUnhandledError,
+  FutureOr<void> Function(ZestResponse response)? onResponse,
+}) async {
+  final rawCorrelation = request.header('x-correlation-id')?.trim();
+  final zoneContext = ZestContextData(
+    requestId: request.requestId,
+    correlationId: (rawCorrelation != null && rawCorrelation.isNotEmpty)
+        ? rawCorrelation
+        : request.requestId,
+    scope: request.scope,
+  );
+
+  return ZestContext.runWith<ZestResponse>(zoneContext, () async {
+    late ZestResponse response;
+    try {
+      response = await Future<ZestResponse>.sync(() => pipeline(request));
+    } on ZestException catch (exception) {
+      response = errorFormatter.formatException(
+        exception,
+        instance: request.path,
+      );
+    } catch (error, stackTrace) {
+      onUnhandledError?.call(error, stackTrace);
+      response = errorFormatter.formatUnhandledError(instance: request.path);
+    }
+
+    try {
+      if (onResponse != null) {
+        await Future<void>.sync(() => onResponse(response));
+      }
+    } finally {
+      try {
+        await request.disposeBodySubscription();
+        await request.scope.disposeScope();
+      } catch (error, stackTrace) {
+        onUnhandledError?.call(error, stackTrace);
+      }
+    }
+    return response;
+  });
+}
+
+/// Dispatches [request] against [router] and maps `404`/`405` matches through
+/// [errorFormatter].
+@internal
+FutureOr<ZestResponse> dispatchMatchedRoute({
+  required ZestRequest request,
+  required ZestRouter router,
+  required ZestErrorFormatter errorFormatter,
+}) {
+  final match = router.match(request.method, request.path);
+  switch (match) {
+    case RouteMatched(:final handler, :final params):
+      request.attachPathParameters(params);
+      return handler(request);
+    case RouteMethodNotAllowed(:final allowedMethods):
+      final error = ZestException(
+        statusCode: HttpStatus.methodNotAllowed,
+        code: 'METHOD_NOT_ALLOWED',
+        message: 'Method ${request.method} is not allowed for '
+            '${request.path}.',
+        details: <String, dynamic>{'allowedMethods': allowedMethods},
+      );
+      return errorFormatter.formatException(
+        error,
+        instance: request.path,
+        headers: <String, String>{
+          HttpHeaders.allowHeader: allowedMethods.join(', '),
+        },
+      );
+    case RouteNotFound():
+      return errorFormatter.formatException(
+        NotFoundException(
+          message: 'Route ${request.method} ${request.path} not found.',
+        ),
+        instance: request.path,
+      );
   }
 }

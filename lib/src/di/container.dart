@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:meta/meta.dart';
+
 import '../core/lifecycle.dart';
 import 'di_exceptions.dart';
 import 'disposable.dart';
@@ -51,6 +53,10 @@ class ZestContainer {
   final Map<Type, _Registration> _unnamed = <Type, _Registration>{};
   final Map<(Type, String), _Registration> _named =
       <(Type, String), _Registration>{};
+  final Map<Type, _Registration?> _unnamedOverrideSnapshots =
+      <Type, _Registration?>{};
+  final Map<(Type, String), _Registration?> _namedOverrideSnapshots =
+      <(Type, String), _Registration?>{};
 
   final List<Object> _disposables = <Object>[];
   final Set<(Type, String?)> _activeResolutionChain = <(Type, String?)>{};
@@ -156,6 +162,42 @@ class ZestContainer {
     return this;
   }
 
+  /// Replaces any existing registration for [T] with [instance] while
+  /// snapshotting the prior registration so [resetOverrides] can restore it.
+  @internal
+  ZestContainer overrideWithSnapshot<T extends Object>(
+    T instance, {
+    String? name,
+  }) {
+    final replacement = _Registration.singleton(instance);
+    if (name == null) {
+      _applySnapshotOverride<Type>(
+        T,
+        _unnamedOverrideSnapshots,
+        _unnamed,
+        replacement,
+      );
+    } else {
+      _applySnapshotOverride<(Type, String)>(
+        (T, name),
+        _namedOverrideSnapshots,
+        _named,
+        replacement,
+      );
+    }
+    _trackDisposable(_disposables, instance);
+    return this;
+  }
+
+  /// Restores all registrations replaced via [overrideWithSnapshot] back to
+  /// their original state (or removes entries that did not exist before).
+  @internal
+  void resetOverrides() {
+    _restoreOverrideSnapshots<Type>(_unnamedOverrideSnapshots, _unnamed);
+    _restoreOverrideSnapshots<(Type, String)>(
+        (_namedOverrideSnapshots), _named);
+  }
+
   /// Disposes all tracked [Disposable] and [AsyncDisposable] singleton
   /// instances in reverse creation order.
   ///
@@ -189,6 +231,8 @@ class ZestContainer {
     }
     _unnamed.clear();
     _named.clear();
+    _unnamedOverrideSnapshots.clear();
+    _namedOverrideSnapshots.clear();
     _activeResolutionChain.clear();
   }
 
@@ -242,6 +286,53 @@ class ZestContainer {
     } else {
       _named[(type, name)] = registration;
     }
+  }
+
+  void _applySnapshotOverride<K>(
+    K key,
+    Map<K, _Registration?> snapshots,
+    Map<K, _Registration> registry,
+    _Registration replacement,
+  ) {
+    final previous = registry[key];
+    final originalSnapshot = snapshots.putIfAbsent(key, () => previous);
+    final previousInstance = previous?.instance;
+    if (previousInstance != null &&
+        !identical(previousInstance, originalSnapshot?.instance)) {
+      _disposables.removeWhere(
+        (Object item) => identical(item, previousInstance),
+      );
+    }
+    registry[key] = replacement;
+  }
+
+  void _restoreOverrideSnapshots<K>(
+    Map<K, _Registration?> snapshots,
+    Map<K, _Registration> registry,
+  ) {
+    for (final entry in snapshots.entries) {
+      final currentInstance = registry[entry.key]?.instance;
+      final original = entry.value;
+      if (currentInstance != null &&
+          !identical(currentInstance, original?.instance)) {
+        _disposables.removeWhere(
+          (Object item) => identical(item, currentInstance),
+        );
+      }
+      if (original == null) {
+        registry.remove(entry.key);
+      } else {
+        registry[entry.key] = original;
+        final originalInstance = original.instance;
+        if (originalInstance != null &&
+            !_disposables.any(
+              (Object item) => identical(item, originalInstance),
+            )) {
+          _trackDisposable(_disposables, originalInstance);
+        }
+      }
+    }
+    snapshots.clear();
   }
 }
 
