@@ -419,6 +419,19 @@ class CronScheduler implements ZestLifecycle, AsyncDisposable {
   /// Returns the registered [ScheduledJob] for [name], or `null` if absent.
   ScheduledJob? job(String name) => _jobs[name];
 
+  /// Unregisters and cancels the timer for the scheduled job named [name].
+  ///
+  /// Returns `true` if a job with [name] was found and removed.
+  bool remove(String name) {
+    final removed = _jobs.remove(name);
+    if (removed == null) {
+      return false;
+    }
+    removed._cancelTimer();
+    removed._queuedFollowUp = false;
+    return true;
+  }
+
   /// Registers a periodic interval job running every [interval].
   ScheduledJob every(
     String name,

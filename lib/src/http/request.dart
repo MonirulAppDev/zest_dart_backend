@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import '../cache/cache_store.dart';
 import '../concurrency/isolate_pool.dart';
 import '../core/exceptions.dart';
 import '../di/container.dart';
@@ -454,6 +455,32 @@ class ZestRequest {
     Duration? timeout,
   }) =>
       runInIsolate<P, R>(task, payload, timeout: timeout);
+
+  /// Returns the [CacheAdapter] registered in this request's [scope] or
+  /// [container] (checking both `CacheAdapter` and `MemoryCache`), or `null`
+  /// if none is registered.
+  CacheAdapter? get cache =>
+      scope.tryGet<CacheAdapter>() ?? scope.tryGet<MemoryCache>();
+
+  /// Returns a cached value for [key] or runs [loader] once, caches the
+  /// loaded result (with optional [ttl]), and coalesces concurrent misses.
+  ///
+  /// Throws [StateError] if no [CacheAdapter] has been registered.
+  Future<T> getOrSetCache<T>(
+    String key,
+    Future<T> Function() loader, {
+    Duration? ttl,
+  }) {
+    final adapter = cache;
+    if (adapter == null) {
+      throw StateError(
+        'No CacheAdapter registered in ZestContainer. '
+        'Register one via app.useCache(MemoryCache()) or '
+        'app.registerSingleton<CacheAdapter>(MemoryCache()).',
+      );
+    }
+    return adapter.getOrSet<T>(key, loader, ttl: ttl);
+  }
 
   /// Cancels any paused body stream subscription after the response is sent.
   Future<void> disposeBodySubscription() async {
