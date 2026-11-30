@@ -47,8 +47,10 @@ Options:
     );
 
     final filePathOption = parsed.option('file');
-    final urlOption = parsed.option('url') ?? 'http://localhost:8080/openapi.json';
-    final outDirOption = parsed.option('out') ?? p.join('sdk', 'flutter_client');
+    final urlOption =
+        parsed.option('url') ?? 'http://localhost:8080/openapi.json';
+    final outDirOption =
+        parsed.option('out') ?? p.join('sdk', 'flutter_client');
     final packageName = parsed.option('package') ?? 'zest_client';
     final clientClassName = parsed.option('client') ?? 'ZestApiClient';
     final baseUrlPlaceholder =

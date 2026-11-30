@@ -451,7 +451,8 @@ class FlutterSdkGenerator {
         isRequired: isRequired,
         fromJsonBuilder: (String key) {
           final qKey = _quote(key);
-          final mapper = '(json[$qKey] as List<dynamic>${isRequired ? '' : '?'})'
+          final mapper =
+              '(json[$qKey] as List<dynamic>${isRequired ? '' : '?'})'
               '${isRequired ? '' : '?'}.map((dynamic e) => ${itemInfo.itemFromDynamic('e')}).toList()';
           return mapper;
         },
@@ -717,10 +718,8 @@ class FlutterSdkGenerator {
     required String fallbackModelName,
     required Map<String, _SdkModelDef> models,
   }) {
-    final successKeys = responses.keys
-        .where((String k) => k.startsWith('2'))
-        .toList()
-      ..sort();
+    final successKeys =
+        responses.keys.where((String k) => k.startsWith('2')).toList()..sort();
     if (successKeys.isEmpty) {
       return ('void', _ReturnDecodeKind.voidReturn, null);
     }
@@ -1064,8 +1063,9 @@ final class ZestApiFailure<T> extends ZestApiResult<T> {
     if (model.fields.isNotEmpty) {
       buffer.writeln('{');
       for (final field in model.fields) {
-        final nullableType =
-            field.dartType.endsWith('?') ? field.dartType : '${field.dartType}?';
+        final nullableType = field.dartType.endsWith('?')
+            ? field.dartType
+            : '${field.dartType}?';
         buffer.writeln('    $nullableType ${field.dartName},');
       }
       buffer.write('  }');
@@ -1228,11 +1228,14 @@ final class ZestApiFailure<T> extends ZestApiResult<T> {
         case _ReturnDecodeKind.primitive:
           final castType = op.returnType;
           if (castType == 'int') {
-            buffer.writeln('    return (jsonDecode(response.body) as num).toInt();');
+            buffer.writeln(
+                '    return (jsonDecode(response.body) as num).toInt();');
           } else if (castType == 'double') {
-            buffer.writeln('    return (jsonDecode(response.body) as num).toDouble();');
+            buffer.writeln(
+                '    return (jsonDecode(response.body) as num).toDouble();');
           } else {
-            buffer.writeln('    return jsonDecode(response.body) as $castType;');
+            buffer
+                .writeln('    return jsonDecode(response.body) as $castType;');
           }
       }
 
@@ -1317,7 +1320,8 @@ final class ZestApiFailure<T> extends ZestApiResult<T> {
     required List<String> sortedModelNames,
   }) {
     final buffer = StringBuffer()
-      ..writeln('/// Auto-generated Flutter/Dart client SDK for ${cfg.packageName}.')
+      ..writeln(
+          '/// Auto-generated Flutter/Dart client SDK for ${cfg.packageName}.')
       ..writeln('library;')
       ..writeln()
       ..writeln("export 'src/client/$clientFileName.dart';")

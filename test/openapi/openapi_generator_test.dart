@@ -6,7 +6,8 @@ import 'package:zest/zest.dart';
 
 void main() {
   group('OpenApiSchemaDef and ZestSchema rule mapping', () {
-    test('maps ZestSchema field rules, nested objects, and arrays into OpenAPI 3.0 schemas',
+    test(
+        'maps ZestSchema field rules, nested objects, and arrays into OpenAPI 3.0 schemas',
         () {
       final addressSchema = ZestSchema(<String, List<FieldRule>>{
         'city': <FieldRule>[Rules.required(), Rules.minLength(2)],
@@ -85,10 +86,12 @@ void main() {
       expect(nestedAddr['type'], equals('object'));
       expect(nestedAddr['required'], equals(<String>['city']));
       final addrProps = nestedAddr['properties'] as Map<String, dynamic>;
-      expect(addrProps['zip'], equals(<String, dynamic>{
-        'type': 'string',
-        'pattern': r'^\d{5}$',
-      }));
+      expect(
+          addrProps['zip'],
+          equals(<String, dynamic>{
+            'type': 'string',
+            'pattern': r'^\d{5}$',
+          }));
 
       final tags = props['tags'] as Map<String, dynamic>;
       expect(tags['type'], equals('array'));
@@ -101,7 +104,8 @@ void main() {
   });
 
   group('OpenApiGenerator specification generation and HTTP serving', () {
-    test('builds valid OpenAPI 3.0.3 spec with path params, auth security, and ZestException responses',
+    test(
+        'builds valid OpenAPI 3.0.3 spec with path params, auth security, and ZestException responses',
         () {
       final app = Zest(handleSignals: false);
 
@@ -182,9 +186,8 @@ void main() {
       expect(paths.containsKey('/api/users/{userId}'), isTrue);
       expect(paths.containsKey('/health'), isTrue);
 
-      final createOp =
-          (paths['/api/users'] as Map<String, dynamic>)['post']
-              as Map<String, dynamic>;
+      final createOp = (paths['/api/users'] as Map<String, dynamic>)['post']
+          as Map<String, dynamic>;
       expect(createOp['summary'], equals('Create user'));
       expect(createOp['tags'], equals(<String>['Users']));
       expect(
@@ -196,10 +199,10 @@ void main() {
         ]),
       );
 
-      final reqBodySchema = (((createOp['requestBody']
-                  as Map<String, dynamic>)['content']
-              as Map<String, dynamic>)['application/json']
-          as Map<String, dynamic>)['schema'] as Map<String, dynamic>;
+      final reqBodySchema =
+          (((createOp['requestBody'] as Map<String, dynamic>)['content']
+                  as Map<String, dynamic>)['application/json']
+              as Map<String, dynamic>)['schema'] as Map<String, dynamic>;
       expect(
         reqBodySchema[r'$ref'],
         equals('#/components/schemas/CreateUserInput'),
@@ -207,29 +210,40 @@ void main() {
 
       final responses = createOp['responses'] as Map<String, dynamic>;
       expect(responses.containsKey('201'), isTrue);
-      for (final code in <String>['400', '401', '403', '404', '422', '429', '500']) {
+      for (final code in <String>[
+        '400',
+        '401',
+        '403',
+        '404',
+        '422',
+        '429',
+        '500'
+      ]) {
         expect(responses.containsKey(code), isTrue);
       }
 
-      final getUserOp =
-          (paths['/api/users/{userId}'] as Map<String, dynamic>)['get']
-              as Map<String, dynamic>;
+      final getUserOp = (paths['/api/users/{userId}']
+          as Map<String, dynamic>)['get'] as Map<String, dynamic>;
       final pathParams = getUserOp['parameters'] as List<dynamic>;
       expect(pathParams, hasLength(1));
-      expect(pathParams.first, equals(<String, dynamic>{
-        'name': 'userId',
-        'in': 'path',
-        'required': true,
-        'schema': <String, dynamic>{'type': 'string'},
-      }));
+      expect(
+          pathParams.first,
+          equals(<String, dynamic>{
+            'name': 'userId',
+            'in': 'path',
+            'required': true,
+            'schema': <String, dynamic>{'type': 'string'},
+          }));
 
       final components = spec['components'] as Map<String, dynamic>;
       final secSchemes = components['securitySchemes'] as Map<String, dynamic>;
-      expect(secSchemes['bearerAuth'], equals(<String, dynamic>{
-        'type': 'http',
-        'scheme': 'bearer',
-        'bearerFormat': 'JWT',
-      }));
+      expect(
+          secSchemes['bearerAuth'],
+          equals(<String, dynamic>{
+            'type': 'http',
+            'scheme': 'bearer',
+            'bearerFormat': 'JWT',
+          }));
 
       final schemas = components['schemas'] as Map<String, dynamic>;
       expect(schemas.containsKey('CreateUserInput'), isTrue);
@@ -238,7 +252,8 @@ void main() {
       expect(schemas.containsKey('ZestValidationErrorResponse'), isTrue);
     });
 
-    test('serves /openapi.json and Swagger UI HTML over live HTTP via enableOpenApi',
+    test(
+        'serves /openapi.json and Swagger UI HTML over live HTTP via enableOpenApi',
         () async {
       final app = Zest(handleSignals: false);
       app.enableOpenApi(

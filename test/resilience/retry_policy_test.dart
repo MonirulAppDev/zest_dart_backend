@@ -179,7 +179,8 @@ void main() {
       );
       expect(captured.cause, same(captured.lastError));
       expect(captured.toJson()['statusCode'], equals(503));
-      expect(captured.toJson()['details'], equals(<String, dynamic>{'attempts': 3}));
+      expect(captured.toJson()['details'],
+          equals(<String, dynamic>{'attempts': 3}));
     });
 
     test('uses custom errorMapper when retries are exhausted', () async {

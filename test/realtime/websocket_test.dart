@@ -33,7 +33,8 @@ void main() {
       expect(body['code'], equals('UPGRADE_REQUIRED'));
     });
 
-    test('upgrades WebSocket and exchanges text, binary, and JSON frames cleanly',
+    test(
+        'upgrades WebSocket and exchanges text, binary, and JSON frames cleanly',
         () async {
       final app = Zest(handleSignals: false);
       final closeCompleter = Completer<(int?, String?)>();
@@ -44,7 +45,8 @@ void main() {
           return next(req);
         });
 
-        group.ws('/echo/:channel', (ZestWebSocket socket, ZestRequest req) async {
+        group.ws('/echo/:channel',
+            (ZestWebSocket socket, ZestRequest req) async {
           socket.userId = req.getValue<String>('authUser');
           socket.metadata['channel'] = req.param('channel');
 
@@ -109,7 +111,8 @@ void main() {
   });
 
   group('WebSocketRoomManager pub-sub and graceful shutdown', () {
-    test('joins rooms, broadcasts with optional exclude, and cleans up on disconnect',
+    test(
+        'joins rooms, broadcasts with optional exclude, and cleans up on disconnect',
         () async {
       final app = Zest(handleSignals: false);
       final manager = WebSocketRoomManager();

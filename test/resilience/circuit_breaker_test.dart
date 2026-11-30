@@ -7,7 +7,8 @@ import 'package:zest/zest.dart';
 
 void main() {
   group('CircuitBreaker state transitions and execution', () {
-    test('trips to open after failureThreshold, fails fast, transitions to halfOpen, and closes after recovery',
+    test(
+        'trips to open after failureThreshold, fails fast, transitions to halfOpen, and closes after recovery',
         () async {
       var now = DateTime.utc(2026, 6, 1, 12, 0, 0);
       final transitions = <(CircuitState, CircuitState)>[];
@@ -61,7 +62,8 @@ void main() {
         }),
         throwsA(
           isA<CircuitOpenException>()
-              .having((CircuitOpenException e) => e.statusCode, 'statusCode', 503)
+              .having(
+                  (CircuitOpenException e) => e.statusCode, 'statusCode', 503)
               .having(
                 (CircuitOpenException e) => e.circuitName,
                 'circuitName',
@@ -138,7 +140,8 @@ void main() {
       );
     });
 
-    test('supports real-time openDuration cooldown and manual reset()', () async {
+    test('supports real-time openDuration cooldown and manual reset()',
+        () async {
       final breaker = CircuitBreaker(
         failureThreshold: 1,
         successThresholdInHalfOpen: 1,
@@ -169,7 +172,8 @@ void main() {
       expect(breaker.state, equals(CircuitState.closed));
     });
 
-    test('respects recordFailureIf predicate and runs fallback on action failures',
+    test(
+        'respects recordFailureIf predicate and runs fallback on action failures',
         () async {
       final breaker = CircuitBreaker(
         failureThreshold: 2,
@@ -179,7 +183,8 @@ void main() {
       // Non-recorded errors (FormatException) do not trip breaker.
       for (var i = 0; i < 4; i++) {
         await expectLater(
-          breaker.execute<String>(() async => throw const FormatException('400')),
+          breaker
+              .execute<String>(() async => throw const FormatException('400')),
           throwsFormatException,
         );
       }
@@ -200,7 +205,8 @@ void main() {
       expect(breaker.state, equals(CircuitState.open));
     });
 
-    test('supports sliding failureWindow mode and bounds halfOpen concurrent probes',
+    test(
+        'supports sliding failureWindow mode and bounds halfOpen concurrent probes',
         () async {
       var now = DateTime.utc(2026, 6, 1, 0, 0, 0);
       final breaker = CircuitBreaker(

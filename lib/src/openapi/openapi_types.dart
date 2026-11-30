@@ -205,7 +205,8 @@ class OpenApiSchemaDef {
 
   /// Coerces either an [OpenApiSchemaDef] or a [ZestSchema] into an
   /// [OpenApiSchemaDef], throwing [ArgumentError] for unsupported values.
-  static OpenApiSchemaDef? coerce(Object? schema, {String paramName = 'schema'}) {
+  static OpenApiSchemaDef? coerce(Object? schema,
+      {String paramName = 'schema'}) {
     if (schema == null) {
       return null;
     }
