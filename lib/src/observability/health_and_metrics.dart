@@ -181,7 +181,8 @@ class ZestHealthRegistry {
   final Map<String, HealthCheck> _checks = <String, HealthCheck>{};
 
   /// Unmodifiable snapshot of registered [HealthCheck]s.
-  List<HealthCheck> get checks => List<HealthCheck>.unmodifiable(_checks.values);
+  List<HealthCheck> get checks =>
+      List<HealthCheck>.unmodifiable(_checks.values);
 
   /// Non-negative uptime in seconds since this registry initialized.
   int get uptimeSeconds {
@@ -192,7 +193,8 @@ class ZestHealthRegistry {
   /// Registers or replaces a [HealthCheck].
   void register(HealthCheck check) {
     if (check.name.trim().isEmpty) {
-      throw ArgumentError.value(check.name, 'name', 'Check name cannot be empty.');
+      throw ArgumentError.value(
+          check.name, 'name', 'Check name cannot be empty.');
     }
     _checks[check.name] = check;
   }
@@ -389,7 +391,8 @@ class ZestMetrics {
         'minLatencyMs': double.parse(minLatencyMs.toStringAsFixed(3)),
         'maxLatencyMs': double.parse(maxLatencyMs.toStringAsFixed(3)),
         'statusCounts': <String, int>{
-          for (final entry in _statusCounts.entries) '${entry.key}': entry.value,
+          for (final entry in _statusCounts.entries)
+            '${entry.key}': entry.value,
         },
       };
 }
@@ -407,8 +410,9 @@ extension ZestObservabilityAppExtension on Zest {
     bool includeRegisteredCache = true,
     bool excludeFromOpenApi = true,
   }) {
-    final healthRegistry =
-        registry ?? container.tryGet<ZestHealthRegistry>() ?? ZestHealthRegistry();
+    final healthRegistry = registry ??
+        container.tryGet<ZestHealthRegistry>() ??
+        ZestHealthRegistry();
     if (!container.isRegistered<ZestHealthRegistry>()) {
       registerSingleton<ZestHealthRegistry>(healthRegistry);
     }

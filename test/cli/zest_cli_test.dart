@@ -119,7 +119,8 @@ void main() {
 
   group('zest create command', () {
     test('rejects invalid package names', () async {
-      final tempDir = await Directory.systemTemp.createTemp('zest_cli_invalid_');
+      final tempDir =
+          await Directory.systemTemp.createTemp('zest_cli_invalid_');
       addTearDown(() => tempDir.delete(recursive: true));
 
       for (final invalid in <String>['MyApp', '123app', 'bad-name', 'class']) {
@@ -193,7 +194,8 @@ void main() {
   });
 
   group('zest make:* code generators', () {
-    test('generates controller, model, and timestamped migration with proper casing',
+    test(
+        'generates controller, model, and timestamped migration with proper casing',
         () async {
       final tempDir = await Directory.systemTemp.createTemp('zest_cli_make_');
       addTearDown(() => tempDir.delete(recursive: true));
@@ -207,7 +209,8 @@ void main() {
       );
       expect(ctrlCode, equals(0), reason: ctrlErr);
       final ctrlFile = File(
-        p.join(tempDir.path, 'lib', 'controllers', 'order_item_controller.dart'),
+        p.join(
+            tempDir.path, 'lib', 'controllers', 'order_item_controller.dart'),
       );
       expect(ctrlFile.existsSync(), isTrue);
       final ctrlSource = ctrlFile.readAsStringSync();
@@ -267,7 +270,8 @@ void main() {
   });
 
   group('zest build, serve, and sdk:flutter commands', () {
-    test('zest build invokes dart compile with exact exe / aot-snapshot arguments',
+    test(
+        'zest build invokes dart compile with exact exe / aot-snapshot arguments',
         () async {
       final tempDir = await Directory.systemTemp.createTemp('zest_cli_build_');
       addTearDown(() => tempDir.delete(recursive: true));
@@ -487,7 +491,8 @@ void main() {
         isTrue,
       );
       expect(
-        File(p.join(tempDir.path, 'generated_sdk', 'lib', 'src', 'models', 'ping_dto.dart'))
+        File(p.join(tempDir.path, 'generated_sdk', 'lib', 'src', 'models',
+                'ping_dto.dart'))
             .existsSync(),
         isTrue,
       );

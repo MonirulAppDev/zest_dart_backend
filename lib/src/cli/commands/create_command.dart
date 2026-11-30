@@ -53,7 +53,8 @@ Options:
     final projectDir = Directory(projectDirPath);
 
     if (await projectDir.exists() && !force) {
-      final hasEntries = await projectDir.list(followLinks: false).isEmpty == false;
+      final hasEntries =
+          await projectDir.list(followLinks: false).isEmpty == false;
       if (hasEntries) {
         throw CliUsageException(
           'Directory "$projectName" already exists and is not empty. '
@@ -139,7 +140,7 @@ import 'package:zest/zest.dart';
 import '../lib/controllers/home_controller.dart';
 
 Future<void> main() async {
-  final config = ZestConfig.loadSync();
+  final config = ZestConfig.load();
   final app = Zest(config: config)
     ..use(recoverMiddleware())
     ..use(jsonLoggingMiddleware())

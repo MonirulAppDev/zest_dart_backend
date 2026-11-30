@@ -36,7 +36,8 @@ class _FakeCustomCache implements CacheAdapter {
 
 void main() {
   group('MemoryCache basic operations and TTL', () {
-    test('supports set, get, exists, delete, clear, and explicit nullable cache',
+    test(
+        'supports set, get, exists, delete, clear, and explicit nullable cache',
         () async {
       final cache = MemoryCache();
       addTearDown(cache.dispose);
@@ -113,7 +114,8 @@ void main() {
       );
     });
 
-    test('expires entries with real wall-clock delay and periodic timer cleanup',
+    test(
+        'expires entries with real wall-clock delay and periodic timer cleanup',
         () async {
       final cache = MemoryCache(
         cleanupInterval: const Duration(milliseconds: 20),
@@ -137,7 +139,8 @@ void main() {
       await expectLater(cache.get<int>('ephemeral'), throwsStateError);
     });
 
-    test('integrates periodic cleanup with CronScheduler and cleans up on dispose',
+    test(
+        'integrates periodic cleanup with CronScheduler and cleans up on dispose',
         () async {
       var now = DateTime.utc(2026, 6, 1, 10, 0, 0);
       final scheduler = CronScheduler(clock: () => now);
@@ -184,7 +187,8 @@ void main() {
       expect(await cache.exists('c'), isTrue);
     });
 
-    test('evicts oldest inserted entry under FIFO policy and purges expired first',
+    test(
+        'evicts oldest inserted entry under FIFO policy and purges expired first',
         () async {
       var now = DateTime.utc(2026, 1, 1, 0, 0, 0);
       final cache = MemoryCache(
@@ -324,7 +328,8 @@ void main() {
 
       gate.complete('remote-value');
       final values = await pending;
-      expect(values, equals(<String>['remote-value', 'remote-value', 'remote-value']));
+      expect(values,
+          equals(<String>['remote-value', 'remote-value', 'remote-value']));
       expect(loaderCalls, equals(1));
 
       final hit = await adapter.getOrSet<String>('k', () async {
@@ -391,7 +396,8 @@ void main() {
       expect(cache.isDisposed, isTrue);
     });
 
-    test('throws StateError on req.getOrSetCache when no CacheAdapter registered',
+    test(
+        'throws StateError on req.getOrSetCache when no CacheAdapter registered',
         () async {
       final app = Zest(handleSignals: false);
       app.use(recoverMiddleware());

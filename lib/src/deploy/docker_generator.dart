@@ -87,7 +87,8 @@ class GeneratedDockerFiles {
 
   /// Returns an unmodifiable filename-to-content map (`Dockerfile`,
   /// `docker-compose.yml`, `.dockerignore`).
-  Map<String, String> toMap() => Map<String, String>.unmodifiable(<String, String>{
+  Map<String, String> toMap() =>
+      Map<String, String>.unmodifiable(<String, String>{
         'Dockerfile': dockerfile,
         'docker-compose.yml': dockerCompose,
         '.dockerignore': dockerignore,

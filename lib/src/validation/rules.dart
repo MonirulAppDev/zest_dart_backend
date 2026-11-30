@@ -438,7 +438,8 @@ final class _RangeRule implements SchemaAwareFieldRule {
   }
 }
 
-final class _NestedSchemaRule implements NestedSchemaRule, SchemaAwareFieldRule {
+final class _NestedSchemaRule
+    implements NestedSchemaRule, SchemaAwareFieldRule {
   const _NestedSchemaRule(this.schema, {required this.message});
 
   @override

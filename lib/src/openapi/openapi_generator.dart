@@ -186,7 +186,8 @@ class OpenApiGenerator {
             )
           else
             OpenApiServer(
-              url: 'http://${app.config.host == '0.0.0.0' ? 'localhost' : app.config.host}:${app.config.port}',
+              url:
+                  'http://${app.config.host == '0.0.0.0' ? 'localhost' : app.config.host}:${app.config.port}',
               description: 'Configured ${app.config.env.value} server',
             ),
         ];
@@ -626,9 +627,8 @@ class OpenApiGenerator {
   }
 
   static String _upperCamel(String input) {
-    final parts = input
-        .split(RegExp(r'[^a-zA-Z0-9]+'))
-        .where((String s) => s.isNotEmpty);
+    final parts =
+        input.split(RegExp(r'[^a-zA-Z0-9]+')).where((String s) => s.isNotEmpty);
     final buffer = StringBuffer();
     for (final part in parts) {
       buffer

@@ -28,7 +28,8 @@ abstract final class CliExitCode {
 @immutable
 class CliUsageException implements Exception {
   /// Creates a [CliUsageException].
-  const CliUsageException(this.message, {this.exitCode = CliExitCode.usageError});
+  const CliUsageException(this.message,
+      {this.exitCode = CliExitCode.usageError});
 
   /// Descriptive user-facing error message.
   final String message;
@@ -412,7 +413,8 @@ class ZestCliRunner {
   }
 
   void _printGlobalUsage(CliContext ctx) {
-    ctx.writeln('Zest CLI v$cliVersion — High-performance Dart backend toolkit');
+    ctx.writeln(
+        'Zest CLI v$cliVersion — High-performance Dart backend toolkit');
     ctx.writeln('');
     ctx.writeln('Usage: zest <command> [arguments]');
     ctx.writeln('');

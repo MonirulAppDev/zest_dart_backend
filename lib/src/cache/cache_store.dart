@@ -104,11 +104,11 @@ extension ZestCacheAdapterExtension on CacheAdapter {
       return memory.getOrSet<T>(key, loader, ttl: ttl);
     }
 
-    final inFlightMap =
-        _adapterInFlight[this] ??= <String, _InFlightLoad>{};
+    final inFlightMap = _adapterInFlight[this] ??= <String, _InFlightLoad>{};
     final existing = inFlightMap[key];
     if (existing != null && !existing.invalidated) {
-      return existing.future.then((Object? value) => _castCacheValue<T>(key, value));
+      return existing.future
+          .then((Object? value) => _castCacheValue<T>(key, value));
     }
 
     late final _InFlightLoad load;

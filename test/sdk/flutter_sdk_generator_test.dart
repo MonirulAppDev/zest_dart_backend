@@ -6,13 +6,18 @@ import 'package:zest/zest.dart';
 
 void main() {
   group('FlutterSdkGenerator model and client generation', () {
-    test('generates null-safe models, client methods, token hook, and structured error handling',
+    test(
+        'generates null-safe models, client methods, token hook, and structured error handling',
         () {
       final router = ZestRouter();
 
       final createOrderSchema = ZestSchema(<String, List<FieldRule>>{
         'customer_id': <FieldRule>[Rules.required(), Rules.isString()],
-        'total_amount': <FieldRule>[Rules.required(), Rules.isNum(), Rules.min(0)],
+        'total_amount': <FieldRule>[
+          Rules.required(),
+          Rules.isNum(),
+          Rules.min(0)
+        ],
         'note': <FieldRule>[Rules.isString()],
         'shipping': <FieldRule>[
           Rules.required(),
@@ -89,7 +94,8 @@ void main() {
       expect(files.containsKey('pubspec.yaml'), isTrue);
       expect(files.containsKey('lib/orders_sdk.dart'), isTrue);
       expect(files.containsKey('lib/src/core/api_types.dart'), isTrue);
-      expect(files.containsKey('lib/src/client/orders_api_client.dart'), isTrue);
+      expect(
+          files.containsKey('lib/src/client/orders_api_client.dart'), isTrue);
       expect(files.containsKey('lib/src/models/create_order_dto.dart'), isTrue);
       expect(
         files.containsKey('lib/src/models/create_order_dto_shipping.dart'),
@@ -118,19 +124,23 @@ void main() {
 
       final clientCode = files['lib/src/client/orders_api_client.dart']!;
       expect(clientCode, contains('class OrdersApiClient'));
-      expect(clientCode, contains("String baseUrl = 'https://orders.zest.dev'"));
+      expect(
+          clientCode, contains("String baseUrl = 'https://orders.zest.dev'"));
       expect(clientCode, contains('final TokenProvider? tokenProvider;'));
-      expect(clientCode, contains("mergedHeaders['Authorization'] = 'Bearer \$token';"));
+      expect(clientCode,
+          contains("mergedHeaders['Authorization'] = 'Bearer \$token';"));
       expect(clientCode, contains('Future<OrderDto> createOrder({'));
       expect(clientCode, contains('required CreateOrderDto body,'));
       expect(clientCode, contains('Future<OrderDto> getOrder({'));
       expect(clientCode, contains('required String orderId,'));
-      expect(clientCode, contains(r'/orders/${Uri.encodeComponent(orderId.toString())}'));
+      expect(clientCode,
+          contains(r'/orders/${Uri.encodeComponent(orderId.toString())}'));
       expect(clientCode, contains('Future<void> deleteOrder({'));
 
       final apiTypes = files['lib/src/core/api_types.dart']!;
       expect(apiTypes, contains('class ZestApiException implements Exception'));
-      expect(apiTypes, contains('final Map<String, List<String>> fieldErrors;'));
+      expect(
+          apiTypes, contains('final Map<String, List<String>> fieldErrors;'));
       expect(apiTypes, contains('sealed class ZestApiResult<T>'));
     });
 

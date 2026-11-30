@@ -6,7 +6,8 @@ import 'package:zest/zest.dart';
 
 void main() {
   group('DockerGenerator artifacts', () {
-    test('generates multi-stage AOT Dockerfile, dockerignore, and minimal compose',
+    test(
+        'generates multi-stage AOT Dockerfile, dockerignore, and minimal compose',
         () {
       final generator = DockerGenerator(
         config: DockerConfig(
@@ -21,7 +22,8 @@ void main() {
       final map = files.toMap();
       expect(
         map.keys,
-        unorderedEquals(<String>['Dockerfile', 'docker-compose.yml', '.dockerignore']),
+        unorderedEquals(
+            <String>['Dockerfile', 'docker-compose.yml', '.dockerignore']),
       );
 
       expect(files.dockerfile, contains('FROM dart:3.5-sdk AS build'));
@@ -30,7 +32,8 @@ void main() {
         files.dockerfile,
         contains('RUN dart compile exe bin/orders.dart -o /app/server'),
       );
-      expect(files.dockerfile, contains('FROM debian:bookworm-slim AS runtime'));
+      expect(
+          files.dockerfile, contains('FROM debian:bookworm-slim AS runtime'));
       expect(files.dockerfile, contains('useradd --system --gid zest'));
       expect(files.dockerfile, contains('COPY --from=build /runtime/ /'));
       expect(files.dockerfile, contains('USER zest'));
@@ -53,7 +56,8 @@ void main() {
       expect(files.dockerignore, contains('test/'));
     });
 
-    test('includes optional postgres and redis services with volumes and alpine support',
+    test(
+        'includes optional postgres and redis services with volumes and alpine support',
         () {
       final generator = DockerGenerator(
         config: DockerConfig(
@@ -66,7 +70,8 @@ void main() {
 
       final files = generator.generate();
       expect(files.dockerfile, contains('FROM alpine:3.20 AS runtime'));
-      expect(files.dockerfile, contains('addgroup -S zest && adduser -S -G zest zest'));
+      expect(files.dockerfile,
+          contains('addgroup -S zest && adduser -S -G zest zest'));
 
       expect(files.dockerCompose, contains('postgres:'));
       expect(files.dockerCompose, contains('POSTGRES_DB: fleet_api'));
@@ -128,9 +133,11 @@ void main() {
       expect(forceCode, equals(0));
     });
 
-    test('zest create scaffolds Dockerfile, docker-compose.yml, and .dockerignore',
+    test(
+        'zest create scaffolds Dockerfile, docker-compose.yml, and .dockerignore',
         () async {
-      final tempDir = await Directory.systemTemp.createTemp('zest_create_docker_');
+      final tempDir =
+          await Directory.systemTemp.createTemp('zest_create_docker_');
       addTearDown(() => tempDir.delete(recursive: true));
 
       final out = StringBuffer();

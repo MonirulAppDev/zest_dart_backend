@@ -274,7 +274,9 @@ ZestMiddleware jsonLoggingMiddleware({
 
       activeLogger.log(
         level,
-        capturedError == null ? 'HTTP request completed' : 'HTTP request failed',
+        capturedError == null
+            ? 'HTTP request completed'
+            : 'HTTP request failed',
         requestId: request.requestId,
         method: request.method,
         path: request.path,

@@ -7,7 +7,8 @@ import 'package:zest/zest.dart';
 
 void main() {
   group('Health probes, readiness, and ZestMetrics over HTTP', () {
-    test('/health returns 200 and /ready checks DB, cache, custom probes, and timeouts',
+    test(
+        '/health returns 200 and /ready checks DB, cache, custom probes, and timeouts',
         () async {
       final db = InMemorySqlDriver();
       final cache = MemoryCache();
@@ -66,9 +67,11 @@ void main() {
       expect(readyCode, equals(200));
       expect(readyBody['status'], equals('ok'));
       final checks = readyBody['checks'] as Map<String, dynamic>;
-      expect((checks['database'] as Map<String, dynamic>)['status'], equals('ok'));
+      expect(
+          (checks['database'] as Map<String, dynamic>)['status'], equals('ok'));
       expect((checks['cache'] as Map<String, dynamic>)['status'], equals('ok'));
-      expect((checks['worker'] as Map<String, dynamic>)['status'], equals('ok'));
+      expect(
+          (checks['worker'] as Map<String, dynamic>)['status'], equals('ok'));
       expect(
         (checks['telemetry'] as Map<String, dynamic>)['status'],
         equals('down'),
@@ -103,7 +106,8 @@ void main() {
       );
     });
 
-    test('ZestMetrics tracks counts, errorCount, statusCounts, and exposes /metrics',
+    test(
+        'ZestMetrics tracks counts, errorCount, statusCounts, and exposes /metrics',
         () async {
       final metrics = ZestMetrics();
       final app = Zest(handleSignals: false)
@@ -134,8 +138,8 @@ void main() {
       final metricsReq = await client.get('127.0.0.1', app.port!, '/metrics');
       final metricsRes = await metricsReq.close();
       expect(metricsRes.statusCode, equals(200));
-      final payload =
-          jsonDecode(await utf8.decodeStream(metricsRes)) as Map<String, dynamic>;
+      final payload = jsonDecode(await utf8.decodeStream(metricsRes))
+          as Map<String, dynamic>;
 
       // 4 preceding requests completed before /metrics responded.
       expect(payload['totalRequests'], equals(4));
@@ -149,7 +153,8 @@ void main() {
   });
 
   group('JsonLogger and jsonLoggingMiddleware', () {
-    test('emits structured single-line JSON logs with correlation IDs and redacts sensitive headers',
+    test(
+        'emits structured single-line JSON logs with correlation IDs and redacts sensitive headers',
         () async {
       final logBuffer = StringBuffer();
       final logger = JsonLogger(
@@ -172,8 +177,14 @@ void main() {
             extraRedactedHeaders: const <String>{'x-secret-token'},
           ),
         )
-        ..get('/items', (ZestRequest req) => ZestResponse.json(<String, dynamic>{'ok': true}))
-        ..get('/fail', (ZestRequest req) => throw BadRequestException(message: 'Bad param'));
+        ..get(
+            '/items',
+            (ZestRequest req) =>
+                ZestResponse.json(<String, dynamic>{'ok': true}))
+        ..get(
+            '/fail',
+            (ZestRequest req) =>
+                throw BadRequestException(message: 'Bad param'));
 
       await app.listen(port: 0);
       final client = HttpClient();
