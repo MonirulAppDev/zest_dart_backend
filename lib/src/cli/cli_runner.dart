@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import 'commands/build_command.dart';
 import 'commands/create_command.dart';
+import 'commands/init_docker_command.dart';
 import 'commands/make_command.dart';
 import 'commands/sdk_command.dart';
 import 'commands/serve_command.dart';
@@ -346,6 +347,7 @@ class ZestCliRunner {
       ServeCommand(),
       BuildCommand(),
       SdkFlutterCommand(),
+      InitDockerCommand(),
     ];
     return <String, ZestCliCommand>{
       for (final cmd in list) cmd.name: cmd,

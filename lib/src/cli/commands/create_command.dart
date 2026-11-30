@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../deploy/docker_generator.dart';
 import '../cli_runner.dart';
 
 /// Scaffolds a ready-to-run Zest backend project (`zest create <project_name>`).
@@ -87,7 +88,13 @@ Options:
   }
 
   static Map<String, String> _buildProjectFiles(String projectName) {
+    final dockerFiles =
+        DockerGenerator(config: DockerConfig(appName: projectName))
+            .generate()
+            .toMap();
+
     return <String, String>{
+      ...dockerFiles,
       'pubspec.yaml': '''
 name: $projectName
 description: A Zest backend API service.
@@ -135,8 +142,10 @@ Future<void> main() async {
   final config = ZestConfig.loadSync();
   final app = Zest(config: config)
     ..use(recoverMiddleware())
-    ..use(loggingMiddleware())
+    ..use(jsonLoggingMiddleware())
     ..use(corsMiddleware())
+    ..enableHealthEndpoints()
+    ..enableMetricsEndpoint()
     ..enableOpenApi(
       info: const OpenApiInfo(title: '$projectName', version: '0.1.0'),
     );
