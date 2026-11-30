@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import '../middleware/middleware.dart';
+import '../openapi/openapi_types.dart';
+import '../validation/schema.dart';
 import 'request.dart';
 import 'response.dart';
 
@@ -52,12 +54,25 @@ final class RouteNotFound extends RouteLookupResult {
 /// [ZestRouteGroup].
 abstract mixin class ZestRouteRegistrar {
   /// Registers a route for HTTP [method] and [path] pattern with optional
-  /// route-level [middlewares].
+  /// route-level [middlewares] and OpenAPI metadata.
   void addRoute(
     String method,
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   });
 
   /// Registers an HTTP `GET` route.
@@ -65,80 +80,344 @@ abstract mixin class ZestRouteRegistrar {
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('GET', path, handler, middlewares: middlewares);
+      addRoute(
+        'GET',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `POST` route.
   void post(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('POST', path, handler, middlewares: middlewares);
+      addRoute(
+        'POST',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `PUT` route.
   void put(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('PUT', path, handler, middlewares: middlewares);
+      addRoute(
+        'PUT',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `PATCH` route.
   void patch(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('PATCH', path, handler, middlewares: middlewares);
+      addRoute(
+        'PATCH',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `DELETE` route.
   void delete(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('DELETE', path, handler, middlewares: middlewares);
+      addRoute(
+        'DELETE',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `HEAD` route.
   void head(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('HEAD', path, handler, middlewares: middlewares);
+      addRoute(
+        'HEAD',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers an HTTP `OPTIONS` route.
   void options(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute('OPTIONS', path, handler, middlewares: middlewares);
+      addRoute(
+        'OPTIONS',
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
   /// Registers a catch-all method route matching any HTTP method.
   void any(
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) =>
-      addRoute(_anyMethod, path, handler, middlewares: middlewares);
+      addRoute(
+        _anyMethod,
+        path,
+        handler,
+        middlewares: middlewares,
+        operationId: operationId,
+        summary: summary,
+        description: description,
+        tags: tags,
+        requestSchema: requestSchema,
+        querySchema: querySchema,
+        responseSchema: responseSchema,
+        requestSchemaName: requestSchemaName,
+        responseSchemaName: responseSchemaName,
+        requiresAuth: requiresAuth,
+        roles: roles,
+        successStatusCode: successStatusCode,
+        excludeFromOpenApi: excludeFromOpenApi,
+      );
 
-  /// Creates a nested route group mounted under [prefix].
-  void group(String prefix, void Function(ZestRouteGroup group) configure);
+  /// Creates a nested route group mounted under [prefix] with optional default
+  /// [tags], [requiresAuth], and [roles] inherited by child routes.
+  void group(
+    String prefix,
+    void Function(ZestRouteGroup group) configure, {
+    List<String> tags = const <String>[],
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+  });
 }
 
 /// Scoped route group sharing a common URL [prefix] and group-level
-/// middlewares.
+/// middlewares and OpenAPI defaults.
 final class ZestRouteGroup with ZestRouteRegistrar {
   ZestRouteGroup._(
     this._router,
-    this.prefix, [
+    this.prefix, {
     List<ZestMiddleware>? middlewares,
-  ]) : _middlewares = middlewares ?? <ZestMiddleware>[];
+    List<String>? tags,
+    bool? requiresAuth,
+    List<String>? roles,
+  })  : _middlewares = middlewares ?? <ZestMiddleware>[],
+        _tags = tags ?? const <String>[],
+        _requiresAuth = requiresAuth,
+        _roles = roles ?? const <String>[];
 
   final ZestRouter _router;
   final List<ZestMiddleware> _middlewares;
+  final List<String> _tags;
+  final bool? _requiresAuth;
+  final List<String> _roles;
 
   /// Normalized path prefix applied to all routes inside this group.
   final String prefix;
@@ -155,28 +434,89 @@ final class ZestRouteGroup with ZestRouteRegistrar {
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) {
     final effectiveMiddlewares = _middlewares.isEmpty
         ? middlewares
         : middlewares.isEmpty
             ? List<ZestMiddleware>.of(_middlewares)
             : <ZestMiddleware>[..._middlewares, ...middlewares];
+
+    final mergedTags = _mergeUnique(_tags, tags);
+    final mergedRoles = _mergeUnique(_roles, roles);
+    final effectiveAuth =
+        requiresAuth ?? _requiresAuth ?? (mergedRoles.isNotEmpty ? true : null);
+
     _router.addRoute(
       method,
       _joinPaths(prefix, path),
       handler,
       middlewares: effectiveMiddlewares,
+      operationId: operationId,
+      summary: summary,
+      description: description,
+      tags: mergedTags,
+      requestSchema: requestSchema,
+      querySchema: querySchema,
+      responseSchema: responseSchema,
+      requestSchemaName: requestSchemaName,
+      responseSchemaName: responseSchemaName,
+      requiresAuth: effectiveAuth,
+      roles: mergedRoles,
+      successStatusCode: successStatusCode,
+      excludeFromOpenApi: excludeFromOpenApi,
     );
   }
 
   @override
-  void group(String prefix, void Function(ZestRouteGroup group) configure) {
+  void group(
+    String prefix,
+    void Function(ZestRouteGroup group) configure, {
+    List<String> tags = const <String>[],
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+  }) {
+    final mergedRoles = _mergeUnique(_roles, roles);
     final child = ZestRouteGroup._(
       _router,
       _joinPaths(this.prefix, prefix),
-      List<ZestMiddleware>.of(_middlewares),
+      middlewares: List<ZestMiddleware>.of(_middlewares),
+      tags: _mergeUnique(_tags, tags),
+      requiresAuth: requiresAuth ?? _requiresAuth,
+      roles: mergedRoles,
     );
     configure(child);
+  }
+
+  static List<String> _mergeUnique(List<String> first, List<String> second) {
+    if (first.isEmpty && second.isEmpty) {
+      return const <String>[];
+    }
+    final seen = <String>{};
+    final result = <String>[];
+    for (final item in first) {
+      if (seen.add(item)) {
+        result.add(item);
+      }
+    }
+    for (final item in second) {
+      if (seen.add(item)) {
+        result.add(item);
+      }
+    }
+    return result;
   }
 }
 
@@ -185,7 +525,13 @@ final class ZestRouteGroup with ZestRouteRegistrar {
 class ZestRouter with ZestRouteRegistrar {
   final _RadixNode _root = _RadixNode();
   final List<ZestMiddleware> _globalMiddlewares = <ZestMiddleware>[];
+  final List<OpenApiRouteMeta> _routes = <OpenApiRouteMeta>[];
   int _middlewareVersion = 0;
+
+  /// Unmodifiable list of registered route metadata entries in declaration
+  /// order (for OpenAPI / SDK generation).
+  List<OpenApiRouteMeta> get routes =>
+      List<OpenApiRouteMeta>.unmodifiable(_routes);
 
   /// Unmodifiable view of global middlewares registered on this router.
   List<ZestMiddleware> get globalMiddlewares =>
@@ -213,12 +559,43 @@ class ZestRouter with ZestRouteRegistrar {
     String path,
     ZestHandler handler, {
     List<ZestMiddleware> middlewares = const <ZestMiddleware>[],
+    String? operationId,
+    String? summary,
+    String? description,
+    List<String> tags = const <String>[],
+    Object? requestSchema,
+    ZestSchema? querySchema,
+    Object? responseSchema,
+    String? requestSchemaName,
+    String? responseSchemaName,
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+    int? successStatusCode,
+    bool excludeFromOpenApi = false,
   }) {
     final normalizedMethod = method.trim().toUpperCase();
     if (normalizedMethod.isEmpty) {
       throw ArgumentError.value(
           method, 'method', 'HTTP method cannot be empty.');
     }
+    final normalizedPath = normalizePath(path);
+    final meta = OpenApiRouteMeta(
+      method: normalizedMethod,
+      path: normalizedPath,
+      operationId: operationId,
+      summary: summary,
+      description: description,
+      tags: tags,
+      requestSchema: requestSchema,
+      querySchema: querySchema,
+      responseSchema: responseSchema,
+      requestSchemaName: requestSchemaName,
+      responseSchemaName: responseSchemaName,
+      requiresAuth: requiresAuth,
+      roles: roles,
+      successStatusCode: successStatusCode,
+      excludeFromOpenApi: excludeFromOpenApi,
+    );
 
     final tokens = _parsePattern(path);
     var current = _root;
@@ -262,11 +639,32 @@ class ZestRouter with ZestRouteRegistrar {
 
     current.handlers[normalizedMethod] =
         composeMiddlewarePipeline(middlewares, handler);
+
+    _routes.removeWhere(
+      (OpenApiRouteMeta existing) =>
+          existing.method == normalizedMethod &&
+          existing.path == normalizedPath,
+    );
+    if (!excludeFromOpenApi) {
+      _routes.add(meta);
+    }
   }
 
   @override
-  void group(String prefix, void Function(ZestRouteGroup group) configure) {
-    final routeGroup = ZestRouteGroup._(this, normalizePath(prefix));
+  void group(
+    String prefix,
+    void Function(ZestRouteGroup group) configure, {
+    List<String> tags = const <String>[],
+    bool? requiresAuth,
+    List<String> roles = const <String>[],
+  }) {
+    final routeGroup = ZestRouteGroup._(
+      this,
+      normalizePath(prefix),
+      tags: List<String>.of(tags),
+      requiresAuth: requiresAuth,
+      roles: List<String>.of(roles),
+    );
     configure(routeGroup);
   }
 

@@ -1,5 +1,68 @@
+import 'package:meta/meta.dart';
+
 import 'schema.dart';
 import 'validator.dart';
+
+/// Machine-readable constraint descriptor emitted by built-in [Rules] for
+/// zero-reflection OpenAPI 3.0 schema generation.
+@immutable
+class FieldSchemaDescriptor {
+  /// Creates a [FieldSchemaDescriptor].
+  const FieldSchemaDescriptor({
+    this.type,
+    this.format,
+    this.isRequired = false,
+    this.minLength,
+    this.maxLength,
+    this.minimum,
+    this.maximum,
+    this.pattern,
+    this.enumValues,
+    this.nestedSchema,
+    this.elementRules,
+  });
+
+  /// OpenAPI primitive/container type (`'string'`, `'integer'`, `'number'`,
+  /// `'boolean'`, `'array'`, or `'object'`).
+  final String? type;
+
+  /// Optional OpenAPI format (`'email'`, `'uri'`, `'uuid'`).
+  final String? format;
+
+  /// Whether this rule marks the field as required.
+  final bool isRequired;
+
+  /// Minimum length (`minLength` for strings or `minItems` for arrays).
+  final int? minLength;
+
+  /// Maximum length (`maxLength` for strings or `maxItems` for arrays).
+  final int? maxLength;
+
+  /// Inclusive numeric minimum (`minimum`).
+  final num? minimum;
+
+  /// Inclusive numeric maximum (`maximum`).
+  final num? maximum;
+
+  /// Regular expression pattern string (`pattern`).
+  final String? pattern;
+
+  /// Enumerated allowed values (`enum`).
+  final List<Object?>? enumValues;
+
+  /// Nested object schema when present.
+  final ZestSchema? nestedSchema;
+
+  /// Element validation rules for array fields.
+  final List<FieldRule>? elementRules;
+}
+
+/// Optional interface implemented by [FieldRule]s that expose OpenAPI schema
+/// constraint metadata without reflection.
+abstract interface class SchemaAwareFieldRule implements FieldRule {
+  /// Returns structured schema constraint metadata for this rule.
+  FieldSchemaDescriptor describeSchema();
+}
 
 /// Marker interface for rules that expect a `List` value (used by query
 /// parameter coercion to preserve single-item lists like `?tag=a`).
@@ -75,12 +138,18 @@ abstract final class Rules {
   static FieldRule email({
     String message = 'Must be a valid email address.',
   }) {
-    return _StringPredicateRule((Object? value) {
-      if (value is! String || !_emailRegex.hasMatch(value)) {
-        return message;
-      }
-      return null;
-    });
+    return _StringPredicateRule(
+      (Object? value) {
+        if (value is! String || !_emailRegex.hasMatch(value)) {
+          return message;
+        }
+        return null;
+      },
+      schemaDescriptor: const FieldSchemaDescriptor(
+        type: 'string',
+        format: 'email',
+      ),
+    );
   }
 
   /// Validates that a [String] is a valid URL with one of [schemes].
@@ -90,31 +159,43 @@ abstract final class Rules {
   }) {
     final normalizedSchemes =
         schemes.map((String s) => s.toLowerCase()).toSet();
-    return _StringPredicateRule((Object? value) {
-      if (value is! String) {
-        return message;
-      }
-      final uri = Uri.tryParse(value);
-      if (uri == null ||
-          !uri.hasScheme ||
-          uri.host.isEmpty ||
-          !normalizedSchemes.contains(uri.scheme.toLowerCase())) {
-        return message;
-      }
-      return null;
-    });
+    return _StringPredicateRule(
+      (Object? value) {
+        if (value is! String) {
+          return message;
+        }
+        final uri = Uri.tryParse(value);
+        if (uri == null ||
+            !uri.hasScheme ||
+            uri.host.isEmpty ||
+            !normalizedSchemes.contains(uri.scheme.toLowerCase())) {
+          return message;
+        }
+        return null;
+      },
+      schemaDescriptor: const FieldSchemaDescriptor(
+        type: 'string',
+        format: 'uri',
+      ),
+    );
   }
 
   /// Validates that a [String] matches canonical UUID format.
   static FieldRule uuid({
     String message = 'Must be a valid UUID.',
   }) {
-    return _StringPredicateRule((Object? value) {
-      if (value is! String || !_uuidRegex.hasMatch(value)) {
-        return message;
-      }
-      return null;
-    });
+    return _StringPredicateRule(
+      (Object? value) {
+        if (value is! String || !_uuidRegex.hasMatch(value)) {
+          return message;
+        }
+        return null;
+      },
+      schemaDescriptor: const FieldSchemaDescriptor(
+        type: 'string',
+        format: 'uuid',
+      ),
+    );
   }
 
   /// Validates that a [String] matches [regex] (a [RegExp] or regex [String]).
@@ -124,12 +205,18 @@ abstract final class Rules {
   }) {
     final compiled = regex is RegExp ? regex : RegExp(regex.toString());
     final errorMessage = message ?? 'Value does not match required pattern.';
-    return _StringPredicateRule((Object? value) {
-      if (value is! String || !compiled.hasMatch(value)) {
-        return errorMessage;
-      }
-      return null;
-    });
+    return _StringPredicateRule(
+      (Object? value) {
+        if (value is! String || !compiled.hasMatch(value)) {
+          return errorMessage;
+        }
+        return null;
+      },
+      schemaDescriptor: FieldSchemaDescriptor(
+        type: 'string',
+        pattern: compiled.pattern,
+      ),
+    );
   }
 
   /// Validates that the value is contained in [allowedValues].
@@ -141,12 +228,15 @@ abstract final class Rules {
     final allowedSet = allowedList.toSet();
     final errorMessage =
         message ?? 'Must be one of: ${allowedList.join(', ')}.';
-    return _PredicateRule((Object? value) {
-      if (!allowedSet.contains(value)) {
-        return errorMessage;
-      }
-      return null;
-    });
+    return _PredicateRule(
+      (Object? value) {
+        if (!allowedSet.contains(value)) {
+          return errorMessage;
+        }
+        return null;
+      },
+      schemaDescriptor: FieldSchemaDescriptor(enumValues: allowedList),
+    );
   }
 
   /// Validates a nested JSON object against [schema], prefixing errors with
@@ -185,26 +275,36 @@ abstract final class Rules {
   static FieldRule isString({String message = 'Must be a string.'}) {
     return _StringPredicateRule(
       (Object? value) => value is String ? null : message,
+      schemaDescriptor: const FieldSchemaDescriptor(type: 'string'),
     );
   }
 
   /// Validates that a non-null field is an [int].
   static FieldRule isInt({String message = 'Must be an integer.'}) {
-    return _PredicateRule((Object? value) => value is int ? null : message);
+    return _PredicateRule(
+      (Object? value) => value is int ? null : message,
+      schemaDescriptor: const FieldSchemaDescriptor(type: 'integer'),
+    );
   }
 
   /// Validates that a non-null field is a [num].
   static FieldRule isNum({String message = 'Must be a number.'}) {
-    return _PredicateRule((Object? value) => value is num ? null : message);
+    return _PredicateRule(
+      (Object? value) => value is num ? null : message,
+      schemaDescriptor: const FieldSchemaDescriptor(type: 'number'),
+    );
   }
 
   /// Validates that a non-null field is a [bool].
   static FieldRule isBool({String message = 'Must be a boolean.'}) {
-    return _PredicateRule((Object? value) => value is bool ? null : message);
+    return _PredicateRule(
+      (Object? value) => value is bool ? null : message,
+      schemaDescriptor: const FieldSchemaDescriptor(type: 'boolean'),
+    );
   }
 }
 
-final class _RequiredRule implements FieldRule {
+final class _RequiredRule implements SchemaAwareFieldRule {
   const _RequiredRule({
     required this.message,
     required this.allowBlank,
@@ -212,6 +312,10 @@ final class _RequiredRule implements FieldRule {
 
   final String message;
   final bool allowBlank;
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      const FieldSchemaDescriptor(isRequired: true);
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
@@ -226,10 +330,15 @@ final class _RequiredRule implements FieldRule {
   }
 }
 
-final class _PredicateRule implements FieldRule {
-  const _PredicateRule(this.validator);
+final class _PredicateRule implements SchemaAwareFieldRule {
+  const _PredicateRule(this.validator, {this.schemaDescriptor});
 
   final String? Function(Object? value) validator;
+  final FieldSchemaDescriptor? schemaDescriptor;
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      schemaDescriptor ?? const FieldSchemaDescriptor();
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
@@ -245,10 +354,14 @@ final class _PredicateRule implements FieldRule {
 
 final class _StringPredicateRule extends _PredicateRule
     implements StringFieldRule {
-  const _StringPredicateRule(super.validator);
+  const _StringPredicateRule(super.validator, {super.schemaDescriptor});
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      schemaDescriptor ?? const FieldSchemaDescriptor(type: 'string');
 }
 
-final class _LengthRule implements StringFieldRule {
+final class _LengthRule implements StringFieldRule, SchemaAwareFieldRule {
   const _LengthRule({
     this.min,
     this.max,
@@ -258,6 +371,10 @@ final class _LengthRule implements StringFieldRule {
   final int? min;
   final int? max;
   final String message;
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      FieldSchemaDescriptor(minLength: min, maxLength: max);
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
@@ -284,7 +401,7 @@ final class _LengthRule implements StringFieldRule {
   }
 }
 
-final class _RangeRule implements FieldRule {
+final class _RangeRule implements SchemaAwareFieldRule {
   const _RangeRule({
     this.min,
     this.max,
@@ -294,6 +411,13 @@ final class _RangeRule implements FieldRule {
   final num? min;
   final num? max;
   final String message;
+
+  @override
+  FieldSchemaDescriptor describeSchema() => FieldSchemaDescriptor(
+        type: 'number',
+        minimum: min,
+        maximum: max,
+      );
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
@@ -314,12 +438,16 @@ final class _RangeRule implements FieldRule {
   }
 }
 
-final class _NestedSchemaRule implements NestedSchemaRule {
+final class _NestedSchemaRule implements NestedSchemaRule, SchemaAwareFieldRule {
   const _NestedSchemaRule(this.schema, {required this.message});
 
   @override
   final ZestSchema schema;
   final String message;
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      FieldSchemaDescriptor(type: 'object', nestedSchema: schema);
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
@@ -342,12 +470,16 @@ final class _NestedSchemaRule implements NestedSchemaRule {
   }
 }
 
-final class _ListOfRule implements ListFieldRule {
+final class _ListOfRule implements ListFieldRule, SchemaAwareFieldRule {
   const _ListOfRule(this.elementRules, {required this.message});
 
   @override
   final List<FieldRule> elementRules;
   final String message;
+
+  @override
+  FieldSchemaDescriptor describeSchema() =>
+      FieldSchemaDescriptor(type: 'array', elementRules: elementRules);
 
   @override
   void validate(String fieldPath, Object? value, ValidationContext context) {
